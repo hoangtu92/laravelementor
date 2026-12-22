@@ -5,7 +5,7 @@ namespace LaravElementor;
 use Illuminate\Support\ServiceProvider;
 
 /**
- * Entry point of the package. Elementor is not booted yet: see docs/PLAN.md, Phase 1.
+ * Entry point of the package. Elementor only boots on demand (elementor:boot) for now.
  */
 class ElementorServiceProvider extends ServiceProvider
 {
@@ -16,6 +16,10 @@ class ElementorServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        if ($this->app->runningInConsole()) {
+            $this->commands([Console\BootCommand::class]);
+        }
+
         $this->publishes([
             __DIR__.'/../config/elementor.php' => config_path('elementor.php'),
         ], 'elementor-config');

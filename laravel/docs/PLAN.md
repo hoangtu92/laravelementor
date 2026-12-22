@@ -68,6 +68,8 @@ Elementor source (includes/, core/, modules/, assets/)
    untouched source builds. Commit the baseline. Create a playground Laravel app outside this repo.
 2. **Boot spike.** Hook engine, constants, load `elementor.php`, implement whatever throws.
    Done when `elementor/init` fires and core widgets are listed.
+   **Passed** on PHP 8.6 and Laravel 13 (`php artisan elementor:boot`, command line only).
+   The database, users, queries and HTTP are temporary stand-ins.
 3. **Data.** Migrations, `$wpdb` adapter, documents, default Kit.
    Done when a document saves and reads back equal.
 4. **Renderer.** Script and style queue, CSS generation, `<x-elementor::render :for="$page" />`.

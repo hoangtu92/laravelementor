@@ -5,4 +5,15 @@ Elementor 4.4.4, frozen and refactored to run inside Laravel. Early skeleton: th
 - Plan: [docs/PLAN.md](docs/PLAN.md)
 - Hook reference: [docs/hooks/README.md](docs/hooks/README.md)
 
+## Setup in an app
+
+Add this line before `require ... vendor/autoload.php` in both `artisan` and `public/index.php`
+(it lets Laravel's and WordPress's `__()` coexist):
+
+```php
+require __DIR__.'/vendor/laravelementor/laravelementor/laravel/src/Bootstrap/i18n.php'; // public/: '/../vendor/...'
+```
+
+Then check the boot with `php artisan elementor:boot`.
+
 Licensed GPL-3.0-or-later. Based on Elementor, (c) Elementor.com, GPLv3.
