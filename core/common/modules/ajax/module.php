@@ -264,16 +264,8 @@ class Module extends BaseModule {
 			],
 		];
 
-		$json = wp_json_encode( $response );
-
-		while ( ob_get_status() ) {
-			ob_end_clean();
-		}
-
-		header( 'Content-Type: application/json; charset=UTF-8' );
-		echo $json; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-
-		wp_die( '', '', [ 'response' => null ] );
+		// Laravel sends the response: leave its output buffers and headers alone.
+		wp_send_json( $response );
 	}
 
 	/**

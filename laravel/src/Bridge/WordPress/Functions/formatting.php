@@ -1448,3 +1448,507 @@ function force_balance_tags( $text ) {
 	return $newtext;
 }
 }
+
+if ( ! function_exists( 'sanitize_text_field' ) ) {
+/**
+ * Sanitizes a string from user input or from the database.
+ *
+ * - Checks for invalid UTF-8,
+ * - Converts single `<` characters to entities
+ * - Strips all tags
+ * - Removes line breaks, tabs, and extra whitespace
+ * - Strips percent-encoded characters
+ *
+ * @since 2.9.0
+ *
+ * @see sanitize_textarea_field()
+ * @see wp_check_invalid_utf8()
+ * @see wp_strip_all_tags()
+ *
+ * @param string $str String to sanitize.
+ * @return string Sanitized string.
+ */
+function sanitize_text_field( $str ) {
+	$filtered = _sanitize_text_fields( $str, false );
+
+	/**
+	 * Filters a sanitized text field string.
+	 *
+	 * @since 2.9.0
+	 *
+	 * @param string $filtered The sanitized string.
+	 * @param string $str      The string prior to being sanitized.
+	 */
+	return apply_filters( 'sanitize_text_field', $filtered, $str );
+}
+}
+
+if ( ! function_exists( '_sanitize_text_fields' ) ) {
+/**
+ * Internal helper function to sanitize a string from user input or from the database.
+ *
+ * @since 4.7.0
+ * @access private
+ *
+ * @param string $str           String to sanitize.
+ * @param bool   $keep_newlines Optional. Whether to keep newlines. Default: false.
+ * @return string Sanitized string.
+ */
+function _sanitize_text_fields( $str, $keep_newlines = false ) {
+	if ( is_object( $str ) || is_array( $str ) ) {
+		return '';
+	}
+
+	$str = (string) $str;
+
+	$filtered = wp_check_invalid_utf8( $str );
+
+	if ( str_contains( $filtered, '<' ) ) {
+		$filtered = wp_pre_kses_less_than( $filtered );
+		// This will strip extra whitespace for us.
+		$filtered = wp_strip_all_tags( $filtered, false );
+
+		/*
+		 * Use HTML entities in a special case to make sure that
+		 * later newline stripping stages cannot lead to a functional tag.
+		 */
+		$filtered = str_replace( "<\n", "&lt;\n", $filtered );
+	}
+
+	if ( ! $keep_newlines ) {
+		$filtered = preg_replace( '/[\r\n\t ]+/', ' ', $filtered );
+	}
+	$filtered = trim( $filtered );
+
+	// Remove percent-encoded characters.
+	$found = false;
+	while ( preg_match( '/%[a-f0-9]{2}/i', $filtered, $match ) ) {
+		$filtered = str_replace( $match[0], '', $filtered );
+		$found    = true;
+	}
+
+	if ( $found ) {
+		// Strip out the whitespace that may now exist after removing percent-encoded characters.
+		$filtered = trim( preg_replace( '/ +/', ' ', $filtered ) );
+	}
+
+	return $filtered;
+}
+}
+
+if ( ! function_exists( 'esc_js' ) ) {
+/**
+ * Escapes single quotes, `"`, `<`, `>`, `&`, and fixes line endings.
+ *
+ * Escapes text strings for echoing in JS. It is intended to be used for inline JS
+ * (in a tag attribute, for example `onclick="..."`). Note that the strings have to
+ * be in single quotes. The {@see 'js_escape'} filter is also applied here.
+ *
+ * @since 2.8.0
+ * @since 7.2.0 Non-string scalars are cast to string before escaping.
+ *
+ * @param string|int|float $text The text to be escaped.
+ * @return string Escaped text.
+ */
+function esc_js( $text ) {
+	$text      = (string) $text;
+	$safe_text = wp_check_invalid_utf8( $text );
+	$safe_text = _wp_specialchars( $safe_text, ENT_COMPAT );
+	$safe_text = preg_replace( '/&#(x)?0*(?(1)27|39);?/i', "'", stripslashes( $safe_text ) );
+	$safe_text = str_replace( "\r", '', $safe_text );
+	$safe_text = str_replace( "\n", '\\n', addslashes( $safe_text ) );
+	/**
+	 * Filters a string cleaned and escaped for output in JavaScript.
+	 *
+	 * Text passed to esc_js() is stripped of invalid or special characters,
+	 * and properly slashed for output.
+	 *
+	 * @since 2.0.6
+	 *
+	 * @param string $safe_text The text after it has been escaped.
+	 * @param string $text      The text prior to being escaped.
+	 */
+	return apply_filters( 'js_escape', $safe_text, $text );
+}
+}
+
+if ( ! function_exists( 'wp_specialchars_decode' ) ) {
+/**
+ * Converts a number of HTML entities into their special characters.
+ *
+ * Specifically deals with: `&`, `<`, `>`, `"`, and `'`.
+ *
+ * `$quote_style` can be set to ENT_COMPAT to decode `"` entities,
+ * or ENT_QUOTES to do both `"` and `'`. Default is ENT_NOQUOTES where no quotes are decoded.
+ *
+ * @since 2.8.0
+ *
+ * @param string     $text        The text which is to be decoded.
+ * @param string|int $quote_style Optional. Converts double quotes if set to ENT_COMPAT,
+ *                                both single and double if set to ENT_QUOTES or
+ *                                none if set to ENT_NOQUOTES.
+ *                                Also compatible with old _wp_specialchars() values;
+ *                                converting single quotes if set to 'single',
+ *                                double if set to 'double' or both if otherwise set.
+ *                                Default is ENT_NOQUOTES.
+ * @return string The decoded text without HTML entities.
+ */
+function wp_specialchars_decode( $text, $quote_style = ENT_NOQUOTES ) {
+	$text = (string) $text;
+
+	if ( 0 === strlen( $text ) ) {
+		return '';
+	}
+
+	// Don't bother if there are no entities - saves a lot of processing.
+	if ( ! str_contains( $text, '&' ) ) {
+		return $text;
+	}
+
+	// Match the previous behavior of _wp_specialchars() when the $quote_style is not an accepted value.
+	if ( empty( $quote_style ) ) {
+		$quote_style = ENT_NOQUOTES;
+	} elseif ( ! in_array( $quote_style, array( 0, 2, 3, 'single', 'double' ), true ) ) {
+		$quote_style = ENT_QUOTES;
+	}
+
+	// More complete than get_html_translation_table( HTML_SPECIALCHARS ).
+	$single      = array(
+		'&#039;' => '\'',
+		'&#x27;' => '\'',
+	);
+	$single_preg = array(
+		'/&#0*39;/'   => '&#039;',
+		'/&#x0*27;/i' => '&#x27;',
+	);
+	$double      = array(
+		'&quot;' => '"',
+		'&#034;' => '"',
+		'&#x22;' => '"',
+	);
+	$double_preg = array(
+		'/&#0*34;/'   => '&#034;',
+		'/&#x0*22;/i' => '&#x22;',
+	);
+	$others      = array(
+		'&lt;'   => '<',
+		'&#060;' => '<',
+		'&gt;'   => '>',
+		'&#062;' => '>',
+		'&amp;'  => '&',
+		'&#038;' => '&',
+		'&#x26;' => '&',
+	);
+	$others_preg = array(
+		'/&#0*60;/'   => '&#060;',
+		'/&#0*62;/'   => '&#062;',
+		'/&#0*38;/'   => '&#038;',
+		'/&#x0*26;/i' => '&#x26;',
+	);
+
+	if ( ENT_QUOTES === $quote_style ) {
+		$translation      = array_merge( $single, $double, $others );
+		$translation_preg = array_merge( $single_preg, $double_preg, $others_preg );
+	} elseif ( ENT_COMPAT === $quote_style || 'double' === $quote_style ) {
+		$translation      = array_merge( $double, $others );
+		$translation_preg = array_merge( $double_preg, $others_preg );
+	} elseif ( 'single' === $quote_style ) {
+		$translation      = array_merge( $single, $others );
+		$translation_preg = array_merge( $single_preg, $others_preg );
+	} elseif ( ENT_NOQUOTES === $quote_style ) {
+		$translation      = $others;
+		$translation_preg = $others_preg;
+	}
+
+	// Remove zero padding on numeric entities.
+	$text = preg_replace( array_keys( $translation_preg ), array_values( $translation_preg ), $text );
+
+	// Replace characters according to translation table.
+	return strtr( $text, $translation );
+}
+}
+
+if ( ! function_exists( 'zeroise' ) ) {
+/**
+ * Add leading zeros when necessary.
+ *
+ * If you set the threshold to '4' and the number is '10', then you will get
+ * back '0010'. If you set the threshold to '4' and the number is '5000', then you
+ * will get back '5000'.
+ *
+ * Uses sprintf to append the amount of zeros based on the $threshold parameter
+ * and the size of the number. If the number is large enough, then no zeros will
+ * be appended.
+ *
+ * @since 0.71
+ *
+ * @param int $number     Number to append zeros to if not greater than threshold.
+ * @param int $threshold  Digit places number needs to be to not have zeros added.
+ * @return string Adds leading zeros to number if needed.
+ *
+ * @phpstan-return (
+ *     $threshold is 0
+ *         ? lowercase-string&non-empty-string&numeric-string
+ *         : (
+ *             $number is int<0, max>
+ *                 ? lowercase-string&non-empty-string&numeric-string
+ *                 : lowercase-string&non-empty-string
+ *         )
+ * )
+ */
+function zeroise( $number, $threshold ) {
+	return sprintf( '%0' . $threshold . 's', $number );
+}
+}
+
+if ( ! function_exists( 'sanitize_email' ) ) {
+/**
+ * Strips out all characters that are not allowable in an email.
+ *
+ * @since 1.5.0
+ *
+ * @param string $email Email address to filter.
+ * @return string Filtered email address.
+ */
+function sanitize_email( $email ) {
+	// Test for the minimum length the email can be.
+	if ( strlen( $email ) < 6 ) {
+		/**
+		 * Filters a sanitized email address.
+		 *
+		 * This filter is evaluated under several contexts, including 'email_too_short',
+		 * 'email_no_at', 'local_invalid_chars', 'domain_period_sequence', 'domain_period_limits',
+		 * 'domain_no_periods', 'domain_no_valid_subs', or no context.
+		 *
+		 * @since 2.8.0
+		 *
+		 * @param string      $sanitized_email The sanitized email address.
+		 * @param string      $email           The email address, as provided to sanitize_email().
+		 * @param string|null $message         A message to pass to the user. null if email is sanitized.
+		 */
+		return apply_filters( 'sanitize_email', '', $email, 'email_too_short' );
+	}
+
+	// Test for an @ character after the first position.
+	if ( false === strpos( $email, '@', 1 ) ) {
+		/** This filter is documented in wp-includes/formatting.php */
+		return apply_filters( 'sanitize_email', '', $email, 'email_no_at' );
+	}
+
+	// Split out the local and domain parts.
+	list( $local, $domain ) = explode( '@', $email, 2 );
+
+	/*
+	 * LOCAL PART
+	 * Test for invalid characters.
+	 */
+	$local = preg_replace( '/[^a-zA-Z0-9!#$%&\'*+\/=?^_`{|}~\.-]/', '', $local );
+	if ( '' === $local ) {
+		/** This filter is documented in wp-includes/formatting.php */
+		return apply_filters( 'sanitize_email', '', $email, 'local_invalid_chars' );
+	}
+
+	/*
+	 * DOMAIN PART
+	 * Test for sequences of periods.
+	 */
+	$domain = preg_replace( '/\.{2,}/', '', $domain );
+	if ( '' === $domain ) {
+		/** This filter is documented in wp-includes/formatting.php */
+		return apply_filters( 'sanitize_email', '', $email, 'domain_period_sequence' );
+	}
+
+	// Test for leading and trailing periods and whitespace.
+	$domain = trim( $domain, " \t\n\r\0\x0B." );
+	if ( '' === $domain ) {
+		/** This filter is documented in wp-includes/formatting.php */
+		return apply_filters( 'sanitize_email', '', $email, 'domain_period_limits' );
+	}
+
+	// Split the domain into subs.
+	$subs = explode( '.', $domain );
+
+	// Assume the domain will have at least two subs.
+	if ( 2 > count( $subs ) ) {
+		/** This filter is documented in wp-includes/formatting.php */
+		return apply_filters( 'sanitize_email', '', $email, 'domain_no_periods' );
+	}
+
+	// Create an array that will contain valid subs.
+	$new_subs = array();
+
+	// Loop through each sub.
+	foreach ( $subs as $sub ) {
+		// Test for leading and trailing hyphens.
+		$sub = trim( $sub, " \t\n\r\0\x0B-" );
+
+		// Test for invalid characters.
+		$sub = preg_replace( '/[^a-z0-9-]+/i', '', $sub );
+
+		// If there's anything left, add it to the valid subs.
+		if ( '' !== $sub ) {
+			$new_subs[] = $sub;
+		}
+	}
+
+	// If there aren't 2 or more valid subs.
+	if ( 2 > count( $new_subs ) ) {
+		/** This filter is documented in wp-includes/formatting.php */
+		return apply_filters( 'sanitize_email', '', $email, 'domain_no_valid_subs' );
+	}
+
+	// Join valid subs into the new domain.
+	$domain = implode( '.', $new_subs );
+
+	// Put the email back together.
+	$sanitized_email = $local . '@' . $domain;
+
+	// Congratulations, your email made it!
+	/** This filter is documented in wp-includes/formatting.php */
+	return apply_filters( 'sanitize_email', $sanitized_email, $email, null );
+}
+}
+
+if ( ! function_exists( 'human_time_diff' ) ) {
+/**
+ * Determines the difference between two timestamps.
+ *
+ * The difference is returned in a human-readable format such as "1 hour",
+ * "5 minutes", "2 days".
+ *
+ * @since 1.5.0
+ * @since 5.3.0 Added support for showing a difference in seconds.
+ *
+ * @param int $from Unix timestamp from which the difference begins.
+ * @param int $to   Optional. Unix timestamp to end the time difference. Default becomes time() if not set.
+ * @return string Human-readable time difference.
+ */
+function human_time_diff( $from, $to = 0 ) {
+	if ( empty( $to ) ) {
+		$to = time();
+	}
+
+	$diff = (int) abs( $to - $from );
+
+	if ( $diff < MINUTE_IN_SECONDS ) {
+		$secs = $diff;
+		if ( $secs <= 1 ) {
+			$secs = 1;
+		}
+		/* translators: Time difference between two dates, in seconds. %s: Number of seconds. */
+		$since = sprintf( _n( '%s second', '%s seconds', $secs ), $secs );
+	} elseif ( $diff < HOUR_IN_SECONDS ) {
+		$mins = (int) round( $diff / MINUTE_IN_SECONDS );
+		/* translators: Time difference between two dates, in minutes. %s: Number of minutes. */
+		$since = sprintf( _n( '%s minute', '%s minutes', $mins ), $mins );
+	} elseif ( $diff < DAY_IN_SECONDS ) {
+		$hours = (int) round( $diff / HOUR_IN_SECONDS );
+		/* translators: Time difference between two dates, in hours. %s: Number of hours. */
+		$since = sprintf( _n( '%s hour', '%s hours', $hours ), $hours );
+	} elseif ( $diff < WEEK_IN_SECONDS ) {
+		$days = (int) round( $diff / DAY_IN_SECONDS );
+		/* translators: Time difference between two dates, in days. %s: Number of days. */
+		$since = sprintf( _n( '%s day', '%s days', $days ), $days );
+	} elseif ( $diff < MONTH_IN_SECONDS ) {
+		$weeks = (int) round( $diff / WEEK_IN_SECONDS );
+		/* translators: Time difference between two dates, in weeks. %s: Number of weeks. */
+		$since = sprintf( _n( '%s week', '%s weeks', $weeks ), $weeks );
+	} elseif ( $diff < YEAR_IN_SECONDS ) {
+		$months = (int) round( $diff / MONTH_IN_SECONDS );
+		/* translators: Time difference between two dates, in months. %s: Number of months. */
+		$since = sprintf( _n( '%s month', '%s months', $months ), $months );
+	} else {
+		$years = (int) round( $diff / YEAR_IN_SECONDS );
+		/* translators: Time difference between two dates, in years. %s: Number of years. */
+		$since = sprintf( _n( '%s year', '%s years', $years ), $years );
+	}
+
+	/**
+	 * Filters the human-readable difference between two timestamps.
+	 *
+	 * @since 4.0.0
+	 *
+	 * @param string $since The difference in human-readable text.
+	 * @param int    $diff  The difference in seconds.
+	 * @param int    $from  Unix timestamp from which the difference begins.
+	 * @param int    $to    Unix timestamp to end the time difference.
+	 */
+	return apply_filters( 'human_time_diff', $since, $diff, $from, $to );
+}
+}
+
+if ( ! function_exists( 'format_for_editor' ) ) {
+/**
+ * Formats text for the editor.
+ *
+ * Generally the browsers treat everything inside a textarea as text, but
+ * it is still a good idea to HTML entity encode `<`, `>` and `&` in the content.
+ *
+ * The filter {@see 'format_for_editor'} is applied here. If `$text` is empty the
+ * filter will be applied to an empty string.
+ *
+ * @since 4.3.0
+ *
+ * @see _WP_Editors::editor()
+ *
+ * @param string $text           The text to be formatted.
+ * @param string $default_editor The default editor for the current user.
+ *                               It is usually either 'html' or 'tinymce'.
+ * @return string The formatted text after filter is applied.
+ */
+function format_for_editor( $text, $default_editor = null ) {
+	if ( $text ) {
+		$text = htmlspecialchars( $text, ENT_NOQUOTES, get_option( 'blog_charset' ) );
+	}
+
+	/**
+	 * Filters the text after it is formatted for the editor.
+	 *
+	 * @since 4.3.0
+	 *
+	 * @param string $text           The formatted text.
+	 * @param string $default_editor The default editor for the current user.
+	 *                               It is usually either 'html' or 'tinymce'.
+	 */
+	return apply_filters( 'format_for_editor', $text, $default_editor );
+}
+}
+
+if ( ! function_exists( 'sanitize_html_class' ) ) {
+/**
+ * Sanitizes an HTML classname to ensure it only contains valid characters.
+ *
+ * Strips the string down to A-Z,a-z,0-9,_,-. If this results in an empty
+ * string then it will return the alternative value supplied.
+ *
+ * @todo Expand to support the full range of CDATA that a class attribute can contain.
+ *
+ * @since 2.8.0
+ *
+ * @param string $classname The classname to be sanitized.
+ * @param string $fallback  Optional. The value to return if the sanitization ends up as an empty string.
+ *                          Default empty string.
+ * @return string The sanitized value.
+ */
+function sanitize_html_class( $classname, $fallback = '' ) {
+	// Strip out any percent-encoded characters.
+	$sanitized = preg_replace( '|%[a-fA-F0-9][a-fA-F0-9]|', '', $classname );
+
+	// Limit to A-Z, a-z, 0-9, '_', '-'.
+	$sanitized = preg_replace( '/[^A-Za-z0-9_-]/', '', $sanitized );
+
+	if ( '' === $sanitized && $fallback ) {
+		return sanitize_html_class( $fallback );
+	}
+	/**
+	 * Filters a sanitized HTML class string.
+	 *
+	 * @since 2.8.0
+	 *
+	 * @param string $sanitized The sanitized HTML class.
+	 * @param string $classname HTML class before sanitization.
+	 * @param string $fallback  The fallback string.
+	 */
+	return apply_filters( 'sanitize_html_class', $sanitized, $classname, $fallback );
+}
+}

@@ -439,3 +439,399 @@ function get_extended( $post ) {
 	);
 }
 }
+
+if ( ! function_exists( 'wp_check_post_lock' ) ) {
+/**
+ * Determines whether the post is currently being edited by another user.
+ *
+ * @since 2.5.0
+ *
+ * @param int|WP_Post $post ID or object of the post to check for editing.
+ * @return int|false ID of the user with lock. False if the post does not exist, post is not locked,
+ *                   the user with lock does not exist, or the post is locked by current user.
+ */
+function wp_check_post_lock( $post ) {
+	$post = get_post( $post );
+
+	if ( ! $post ) {
+		return false;
+	}
+
+	$lock = get_post_meta( $post->ID, '_edit_lock', true );
+
+	if ( ! $lock ) {
+		return false;
+	}
+
+	$lock = explode( ':', $lock );
+	$time = $lock[0];
+	$user = isset( $lock[1] ) ? (int) $lock[1] : (int) get_post_meta( $post->ID, '_edit_last', true );
+
+	if ( ! get_userdata( $user ) ) {
+		return false;
+	}
+
+	/** This filter is documented in wp-admin/includes/ajax-actions.php */
+	$time_window = apply_filters( 'wp_check_post_lock_window', 150 );
+
+	if ( $time && $time > time() - $time_window && get_current_user_id() !== $user ) {
+		return $user;
+	}
+
+	return false;
+}
+}
+
+if ( ! function_exists( 'is_post_type_viewable' ) ) {
+/**
+ * Determines whether a post type is considered "viewable".
+ *
+ * For built-in post types such as posts and pages, the 'public' value will be evaluated.
+ * For all others, the 'publicly_queryable' value will be used.
+ *
+ * @since 4.4.0
+ * @since 4.5.0 Added the ability to pass a post type name in addition to object.
+ * @since 4.6.0 Converted the `$post_type` parameter to accept a `WP_Post_Type` object.
+ * @since 5.9.0 Added `is_post_type_viewable` hook to filter the result.
+ *
+ * @param string|WP_Post_Type $post_type Post type name or object.
+ * @return bool Whether the post type should be considered viewable.
+ */
+function is_post_type_viewable( $post_type ) {
+	if ( is_scalar( $post_type ) ) {
+		$post_type = get_post_type_object( $post_type );
+
+		if ( ! $post_type ) {
+			return false;
+		}
+	}
+
+	if ( ! is_object( $post_type ) ) {
+		return false;
+	}
+
+	$is_viewable = $post_type->publicly_queryable || ( $post_type->_builtin && $post_type->public );
+
+	/**
+	 * Filters whether a post type is considered "viewable".
+	 *
+	 * The returned filtered value must be a boolean type to ensure
+	 * `is_post_type_viewable()` only returns a boolean. This strictness
+	 * is by design to maintain backwards-compatibility and guard against
+	 * potential type errors in PHP 8.1+. Non-boolean values (even falsey
+	 * and truthy values) will result in the function returning false.
+	 *
+	 * @since 5.9.0
+	 *
+	 * @param bool         $is_viewable Whether the post type is "viewable" (strict type).
+	 * @param WP_Post_Type $post_type   Post type object.
+	 */
+	return true === apply_filters( 'is_post_type_viewable', $is_viewable, $post_type );
+}
+}
+
+if ( ! function_exists( 'get_post_status_object' ) ) {
+/**
+ * Retrieves a post status object by name.
+ *
+ * @since 3.0.0
+ *
+ * @see register_post_status()
+ *
+ * @global stdClass[] $wp_post_statuses List of post statuses.
+ *
+ * @param string $post_status The name of a registered post status.
+ * @return stdClass|null A post status object.
+ */
+function get_post_status_object( $post_status ) {
+	global $wp_post_statuses;
+
+	if ( ! is_string( $post_status ) || empty( $wp_post_statuses[ $post_status ] ) ) {
+		return null;
+	}
+
+	return $wp_post_statuses[ $post_status ];
+}
+}
+
+if ( ! function_exists( 'get_post_mime_types' ) ) {
+/**
+ * Gets default post mime types.
+ *
+ * @since 2.9.0
+ * @since 5.3.0 Added the 'Documents', 'Spreadsheets', and 'Archives' mime type groups.
+ *
+ * @return array<string, array{0: string, 1: string, 2: array}> List of post mime types, keyed by mime type group
+ *                                                              or by a comma-separated list of mime types. Each
+ *                                                              value is a three-item array: the plural name of the
+ *                                                              group, the label for its "Manage" screen, and the
+ *                                                              translatable count strings returned by _n_noop().
+ *
+ * @phpstan-return array<string, array{
+ *     0: string,
+ *     1: string,
+ *     2: array{
+ *         singular: literal-string,
+ *         plural: literal-string,
+ *         context: literal-string|null,
+ *         domain: literal-string|null,
+ *         ...
+ *     },
+ * }>
+ */
+function get_post_mime_types() {
+	$post_mime_types = array(   // array( adj, noun )
+		'image'       => array(
+			__( 'Images' ),
+			__( 'Manage Images' ),
+			/* translators: %s: Number of images. */
+			_n_noop(
+				'Image <span class="count">(%s)</span>',
+				'Images <span class="count">(%s)</span>'
+			),
+		),
+		'audio'       => array(
+			_x( 'Audio', 'file type group' ),
+			__( 'Manage Audio' ),
+			/* translators: %s: Number of audio files. */
+			_n_noop(
+				'Audio <span class="count">(%s)</span>',
+				'Audio <span class="count">(%s)</span>'
+			),
+		),
+		'video'       => array(
+			_x( 'Video', 'file type group' ),
+			__( 'Manage Video' ),
+			/* translators: %s: Number of video files. */
+			_n_noop(
+				'Video <span class="count">(%s)</span>',
+				'Video <span class="count">(%s)</span>'
+			),
+		),
+		'document'    => array(
+			__( 'Documents' ),
+			__( 'Manage Documents' ),
+			/* translators: %s: Number of documents. */
+			_n_noop(
+				'Document <span class="count">(%s)</span>',
+				'Documents <span class="count">(%s)</span>'
+			),
+		),
+		'spreadsheet' => array(
+			__( 'Spreadsheets' ),
+			__( 'Manage Spreadsheets' ),
+			/* translators: %s: Number of spreadsheets. */
+			_n_noop(
+				'Spreadsheet <span class="count">(%s)</span>',
+				'Spreadsheets <span class="count">(%s)</span>'
+			),
+		),
+		'archive'     => array(
+			_x( 'Archives', 'file type group' ),
+			__( 'Manage Archives' ),
+			/* translators: %s: Number of archives. */
+			_n_noop(
+				'Archive <span class="count">(%s)</span>',
+				'Archives <span class="count">(%s)</span>'
+			),
+		),
+	);
+
+	$ext_types  = wp_get_ext_types();
+	$mime_types = wp_get_mime_types();
+
+	foreach ( $post_mime_types as $group => $labels ) {
+		if ( in_array( $group, array( 'image', 'audio', 'video' ), true ) ) {
+			continue;
+		}
+
+		if ( ! isset( $ext_types[ $group ] ) ) {
+			unset( $post_mime_types[ $group ] );
+			continue;
+		}
+
+		$group_mime_types = array();
+		foreach ( $ext_types[ $group ] as $extension ) {
+			foreach ( $mime_types as $exts => $mime ) {
+				if ( preg_match( '!^(' . $exts . ')$!i', $extension ) ) {
+					$group_mime_types[] = $mime;
+					break;
+				}
+			}
+		}
+		$group_mime_types = implode( ',', array_unique( $group_mime_types ) );
+
+		$post_mime_types[ $group_mime_types ] = $labels;
+		unset( $post_mime_types[ $group ] );
+	}
+
+	/**
+	 * Filters the default list of post mime types.
+	 *
+	 * @since 2.5.0
+	 *
+	 * @param array<string, array{0: string, 1: string, 2: array}> $post_mime_types Default list of post mime types.
+	 *                                                                              See {@see get_post_mime_types()}.
+	 *
+	 * @phpstan-param array<string, array{
+	 *     0: string,
+	 *     1: string,
+	 *     2: array{
+	 *         singular: literal-string,
+	 *         plural: literal-string,
+	 *         context: literal-string|null,
+	 *         domain: literal-string|null,
+	 *         ...
+	 *     },
+	 * }> $post_mime_types
+	 */
+	return apply_filters( 'post_mime_types', $post_mime_types );
+}
+}
+
+if ( ! function_exists( 'wp_set_post_lock' ) ) {
+/**
+ * Marks the post as currently being edited by the current user.
+ *
+ * @since 2.5.0
+ *
+ * @param int|WP_Post $post ID or object of the post being edited.
+ * @return array|false {
+ *     Array of the lock time and user ID. False if the post does not exist, or there
+ *     is no current user.
+ *
+ *     @type int $0 The current time as a Unix timestamp.
+ *     @type int $1 The ID of the current user.
+ * }
+ */
+function wp_set_post_lock( $post ) {
+	$post = get_post( $post );
+
+	if ( ! $post ) {
+		return false;
+	}
+
+	$user_id = get_current_user_id();
+
+	if ( 0 === $user_id ) {
+		return false;
+	}
+
+	$now  = time();
+	$lock = "$now:$user_id";
+
+	update_post_meta( $post->ID, '_edit_lock', $lock );
+
+	return array( $now, $user_id );
+}
+}
+
+if ( ! function_exists( 'register_post_status' ) ) {
+/**
+ * Registers a post status. Do not use before init.
+ *
+ * A simple function for creating or modifying a post status based on the
+ * parameters given. The function will accept an array (second optional
+ * parameter), along with a string for the post status name.
+ *
+ * Arguments prefixed with an _underscore shouldn't be used by plugins and themes.
+ *
+ * @since 3.0.0
+ *
+ * @global stdClass[] $wp_post_statuses Inserts new post status object into the list
+ *
+ * @param string       $post_status Name of the post status.
+ * @param array|string $args {
+ *     Optional. Array or string of post status arguments.
+ *
+ *     @type bool|string $label                     A descriptive name for the post status marked
+ *                                                  for translation. Defaults to value of $post_status.
+ *     @type array|false $label_count               Nooped plural text from _n_noop() to provide the singular
+ *                                                  and plural forms of the label for counts. Default false
+ *                                                  which means the `$label` argument will be used for both
+ *                                                  the singular and plural forms of this label.
+ *     @type bool        $exclude_from_search       Whether to exclude posts with this post status
+ *                                                  from search results. Default is value of $internal.
+ *     @type bool        $_builtin                  Whether the status is built-in. Core-use only.
+ *                                                  Default false.
+ *     @type bool        $public                    Whether posts of this status should be shown
+ *                                                  in the front end of the site. Default false.
+ *     @type bool        $internal                  Whether the status is for internal use only.
+ *                                                  Default false.
+ *     @type bool        $protected                 Whether posts with this status should be protected.
+ *                                                  Default false.
+ *     @type bool        $private                   Whether posts with this status should be private.
+ *                                                  Default false.
+ *     @type bool        $publicly_queryable        Whether posts with this status should be publicly-
+ *                                                  queryable. Default is value of $public.
+ *     @type bool        $show_in_admin_all_list    Whether to include posts in the edit listing for
+ *                                                  their post type. Default is the opposite value
+ *                                                  of $internal.
+ *     @type bool        $show_in_admin_status_list Show in the list of statuses with post counts at
+ *                                                  the top of the edit listings,
+ *                                                  e.g. All (12) | Published (9) | My Custom Status (2)
+ *                                                  Default is the opposite value of $internal.
+ *     @type bool        $date_floating             Whether the post has a floating creation date.
+ *                                                  Default to false.
+ * }
+ * @return object
+ *
+ * @phpstan-param lowercase-string&non-falsy-string $post_status
+ */
+function register_post_status( $post_status, $args = array() ) {
+	global $wp_post_statuses;
+
+	if ( ! is_array( $wp_post_statuses ) ) {
+		$wp_post_statuses = array();
+	}
+
+	// Args prefixed with an underscore are reserved for internal use.
+	$defaults = array(
+		'label'                     => false,
+		'label_count'               => false,
+		'exclude_from_search'       => null,
+		'_builtin'                  => false,
+		'public'                    => null,
+		'internal'                  => null,
+		'protected'                 => null,
+		'private'                   => null,
+		'publicly_queryable'        => null,
+		'show_in_admin_status_list' => null,
+		'show_in_admin_all_list'    => null,
+		'date_floating'             => null,
+	);
+	$args     = wp_parse_args( $args, $defaults );
+	$args     = (object) $args;
+
+	$post_status = sanitize_key( $post_status );
+	$args->name  = $post_status;
+
+	// Set various defaults.
+	if ( null === $args->public && null === $args->internal && null === $args->protected && null === $args->private ) {
+		$args->internal = true;
+	}
+
+	$args->public                    ??= false;
+	$args->private                   ??= false;
+	$args->protected                 ??= false;
+	$args->internal                  ??= false;
+	$args->publicly_queryable        ??= $args->public;
+	$args->exclude_from_search       ??= $args->internal;
+	$args->show_in_admin_all_list    ??= ! $args->internal;
+	$args->show_in_admin_status_list ??= ! $args->internal;
+	$args->date_floating             ??= false;
+
+	if ( false === $args->label ) {
+		$args->label = $post_status;
+	}
+
+	if ( false === $args->label_count ) {
+		// phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralSingular,WordPress.WP.I18n.NonSingularStringLiteralPlural
+		$args->label_count = _n_noop( $args->label, $args->label ); // @phpstan-ignore argument.type, argument.type (The label is a runtime value, so there is nothing to extract for translation.)
+	}
+
+	$wp_post_statuses[ $post_status ] = $args;
+
+	return $args;
+}
+}

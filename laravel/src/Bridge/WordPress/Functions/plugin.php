@@ -1052,3 +1052,158 @@ function _wp_filter_build_unique_id( $hook_name, $callback, $priority ): ?string
 
 	return null;
 }
+
+if ( ! function_exists( 'is_plugin_active' ) ) {
+/**
+ * Determines whether a plugin is active.
+ *
+ * Only plugins installed in the plugins/ folder can be active.
+ *
+ * Plugins in the mu-plugins/ folder can't be "activated," so this function will
+ * return false for those plugins.
+ *
+ * For more information on this and similar theme functions, check out
+ * the {@link https://developer.wordpress.org/themes/basics/conditional-tags/
+ * Conditional Tags} article in the Theme Developer Handbook.
+ *
+ * @since 2.5.0
+ *
+ * @param string $plugin Path to the plugin file relative to the plugins directory.
+ * @return bool True, if in the active plugins list. False, not in the list.
+ */
+function is_plugin_active( $plugin ) {
+	return in_array( $plugin, (array) get_option( 'active_plugins', array() ), true ) || is_plugin_active_for_network( $plugin );
+}
+}
+
+if ( ! function_exists( 'is_plugin_active_for_network' ) ) {
+/**
+ * Determines whether the plugin is active for the entire network.
+ *
+ * Only plugins installed in the plugins/ folder can be active.
+ *
+ * Plugins in the mu-plugins/ folder can't be "activated," so this function will
+ * return false for those plugins.
+ *
+ * For more information on this and similar theme functions, check out
+ * the {@link https://developer.wordpress.org/themes/basics/conditional-tags/
+ * Conditional Tags} article in the Theme Developer Handbook.
+ *
+ * @since 3.0.0
+ *
+ * @param string $plugin Path to the plugin file relative to the plugins directory.
+ * @return bool True if active for the network, otherwise false.
+ */
+function is_plugin_active_for_network( $plugin ) {
+	if ( ! is_multisite() ) {
+		return false;
+	}
+
+	$plugins = get_site_option( 'active_sitewide_plugins' );
+	if ( isset( $plugins[ $plugin ] ) ) {
+		return true;
+	}
+
+	return false;
+}
+}
+
+if ( ! function_exists( 'get_plugins' ) ) {
+/**
+ * Checks the plugins directory and retrieve all plugin files with plugin data.
+ *
+ * WordPress only supports plugin files in the base plugins directory
+ * (wp-content/plugins) and in one directory above the plugins directory
+ * (wp-content/plugins/my-plugin). The file it looks for has the plugin data
+ * and must be found in those two locations. It is recommended to keep your
+ * plugin files in their own directories.
+ *
+ * The file with the plugin data is the file that will be included and therefore
+ * needs to have the main execution for the plugin. This does not mean
+ * everything must be contained in the file and it is recommended that the file
+ * be split for maintainability. Keep everything in one file for extreme
+ * optimization purposes.
+ *
+ * @since 1.5.0
+ *
+ * @param string $plugin_folder Optional. Relative path to single plugin folder.
+ * @return array[] Array of arrays of plugin data, keyed by plugin file name. See get_plugin_data().
+ */
+function get_plugins( $plugin_folder = '' ) {
+
+	$cache_plugins = wp_cache_get( 'plugins', 'plugins' );
+	if ( ! $cache_plugins ) {
+		$cache_plugins = array();
+	}
+
+	if ( isset( $cache_plugins[ $plugin_folder ] ) ) {
+		return $cache_plugins[ $plugin_folder ];
+	}
+
+	$wp_plugins  = array();
+	$plugin_root = WP_PLUGIN_DIR;
+	if ( ! empty( $plugin_folder ) ) {
+		$plugin_root .= $plugin_folder;
+	}
+
+	// Files in wp-content/plugins directory.
+	$plugins_dir  = @opendir( $plugin_root );
+	$plugin_files = array();
+
+	if ( $plugins_dir ) {
+		while ( ( $file = readdir( $plugins_dir ) ) !== false ) {
+			if ( str_starts_with( $file, '.' ) ) {
+				continue;
+			}
+
+			if ( is_dir( $plugin_root . '/' . $file ) ) {
+				$plugins_subdir = @opendir( $plugin_root . '/' . $file );
+
+				if ( $plugins_subdir ) {
+					while ( ( $subfile = readdir( $plugins_subdir ) ) !== false ) {
+						if ( str_starts_with( $subfile, '.' ) ) {
+							continue;
+						}
+
+						if ( str_ends_with( $subfile, '.php' ) ) {
+							$plugin_files[] = "$file/$subfile";
+						}
+					}
+
+					closedir( $plugins_subdir );
+				}
+			} elseif ( str_ends_with( $file, '.php' ) ) {
+				$plugin_files[] = $file;
+			}
+		}
+
+		closedir( $plugins_dir );
+	}
+
+	if ( empty( $plugin_files ) ) {
+		return $wp_plugins;
+	}
+
+	foreach ( $plugin_files as $plugin_file ) {
+		if ( ! is_readable( "$plugin_root/$plugin_file" ) ) {
+			continue;
+		}
+
+		// Do not apply markup/translate as it will be cached.
+		$plugin_data = get_plugin_data( "$plugin_root/$plugin_file", false, false );
+
+		if ( empty( $plugin_data['Name'] ) ) {
+			continue;
+		}
+
+		$wp_plugins[ plugin_basename( $plugin_file ) ] = $plugin_data;
+	}
+
+	uasort( $wp_plugins, '_sort_uname_callback' );
+
+	$cache_plugins[ $plugin_folder ] = $wp_plugins;
+	wp_cache_set( 'plugins', $cache_plugins, 'plugins' );
+
+	return $wp_plugins;
+}
+}

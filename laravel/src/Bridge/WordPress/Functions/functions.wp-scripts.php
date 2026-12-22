@@ -333,3 +333,126 @@ function wp_enqueue_script( $handle, $src = '', $deps = array(), $ver = false, $
 	$wp_scripts->enqueue( $handle );
 }
 }
+
+if ( ! function_exists( 'wp_set_script_translations' ) ) {
+/**
+ * Sets translated strings for a script.
+ *
+ * Works only if the script has already been registered.
+ *
+ * @see WP_Scripts::set_translations()
+ * @since 5.0.0
+ * @since 5.1.0 The `$domain` parameter was made optional.
+ *
+ * @global WP_Scripts $wp_scripts The WP_Scripts object for printing scripts.
+ *
+ * @param string $handle Script handle the textdomain will be attached to.
+ * @param string $domain Optional. Text domain. Default 'default'.
+ * @param string $path   Optional. The full file path to the directory containing translation files.
+ * @return bool True if the text domain was successfully localized, false otherwise.
+ */
+function wp_set_script_translations( $handle, $domain = 'default', $path = '' ) {
+	global $wp_scripts;
+
+	if ( ! ( $wp_scripts instanceof WP_Scripts ) ) {
+		_wp_scripts_maybe_doing_it_wrong( __FUNCTION__, $handle );
+		return false;
+	}
+
+	return $wp_scripts->set_translations( $handle, $domain, $path );
+}
+}
+
+if ( ! function_exists( 'wp_localize_script' ) ) {
+/**
+ * Localizes a script.
+ *
+ * Works only if the script has already been registered.
+ *
+ * Accepts an associative array `$l10n` and creates a JavaScript object:
+ *
+ *     "$object_name": {
+ *         key: value,
+ *         key: value,
+ *         ...
+ *     }
+ *
+ * @see WP_Scripts::localize()
+ * @link https://core.trac.wordpress.org/ticket/11520
+ *
+ * @since 2.2.0
+ *
+ * @todo Documentation cleanup
+ *
+ * @param string               $handle      Script handle the data will be attached to.
+ * @param string               $object_name Name for the JavaScript object. Passed directly, so it should be qualified JS variable.
+ *                                          Example: '/[a-zA-Z0-9_]+/'.
+ * @param array<string, mixed> $l10n        The data itself. The data can be either a single or multi-dimensional array.
+ * @return bool True if the script was successfully localized, false otherwise.
+ */
+function wp_localize_script( $handle, $object_name, $l10n ) {
+	$wp_scripts = wp_scripts();
+
+	return $wp_scripts->localize( $handle, $object_name, $l10n );
+}
+}
+
+if ( ! function_exists( 'wp_dequeue_script' ) ) {
+/**
+ * Removes a previously enqueued script.
+ *
+ * @see WP_Dependencies::dequeue()
+ *
+ * @since 3.1.0
+ *
+ * @param string $handle Name of the script to be removed.
+ */
+function wp_dequeue_script( $handle ) {
+	_wp_scripts_maybe_doing_it_wrong( __FUNCTION__, $handle );
+
+	wp_scripts()->dequeue( $handle );
+}
+}
+
+if ( ! function_exists( 'wp_print_scripts' ) ) {
+/**
+ * Prints scripts in document head that are in the $handles queue.
+ *
+ * Called by admin-header.php and {@see 'wp_head'} hook. Since it is called by wp_head on every page load,
+ * the function does not instantiate the WP_Scripts object unless script names are explicitly passed.
+ * Makes use of already-instantiated `$wp_scripts` global if present. Use provided {@see 'wp_print_scripts'}
+ * hook to register/enqueue new scripts.
+ *
+ * @see WP_Scripts::do_item()
+ * @since 2.1.0
+ *
+ * @global WP_Scripts $wp_scripts The WP_Scripts object for printing scripts.
+ *
+ * @param string|string[]|false $handles Optional. Scripts to be printed. Default 'false'.
+ * @return string[] On success, an array of handles of processed WP_Dependencies items; otherwise, an empty array.
+ */
+function wp_print_scripts( $handles = false ) {
+	global $wp_scripts;
+
+	/**
+	 * Fires before scripts in the $handles queue are printed.
+	 *
+	 * @since 2.1.0
+	 */
+	do_action( 'wp_print_scripts' );
+
+	if ( '' === $handles ) { // For 'wp_head'.
+		$handles = false;
+	}
+
+	_wp_scripts_maybe_doing_it_wrong( __FUNCTION__ );
+
+	if ( ! ( $wp_scripts instanceof WP_Scripts ) ) {
+		if ( ! $handles ) {
+			return array(); // No need to instantiate if nothing is there.
+		}
+	}
+
+	return wp_scripts()->do_items( $handles );
+}
+}

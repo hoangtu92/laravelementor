@@ -24,6 +24,8 @@ class ElementorServiceProvider extends ServiceProvider
 
         $this->loadMigrationsFrom(__DIR__.'/../database/migrations');
 
+        $this->loadRoutesFrom(__DIR__.'/../routes/editor.php');
+
         $this->app->make(Kernel::class)->pushMiddleware(Http\Middleware\InjectAssets::class);
 
         if ($this->app->runningInConsole()) {
@@ -41,7 +43,12 @@ class ElementorServiceProvider extends ServiceProvider
     private function assets(): array
     {
         $root = dirname(__DIR__, 2);
-        $paths = [dirname(__DIR__).'/wordpress/wp-includes/js' => public_path('vendor/elementor/wp-includes/js')];
+        $paths = [];
+
+        foreach (['wp-includes/js', 'wp-includes/css', 'wp-includes/images', 'wp-includes/fonts',
+            'wp-admin/js', 'wp-admin/css', 'wp-admin/images'] as $folder) {
+            $paths[dirname(__DIR__)."/wordpress/{$folder}"] = public_path("vendor/elementor/{$folder}");
+        }
 
         foreach (['css', 'js', 'lib', 'images', 'data', 'shapes', 'svg-paths', 'mask-shapes'] as $folder) {
             $paths["{$root}/assets/{$folder}"] = public_path("vendor/elementor/assets/{$folder}");

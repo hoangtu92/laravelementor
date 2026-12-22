@@ -30,8 +30,13 @@ class Access
             return Gate::allows('elementor-unfiltered-html');
         }
 
-        // Content capabilities only: no WordPress administration exists here.
-        if (! preg_match('/^(edit|publish|read|delete)_/', $capability)) {
+        // Site-wide settings, such as cleaning up global classes, are a separate permission.
+        if ($capability === 'manage_options') {
+            return Gate::allows('manage-elementor');
+        }
+
+        // Otherwise content capabilities only: no WordPress administration exists here.
+        if (! preg_match('/^((edit|publish|read|delete)_|elementor_global_classes_)/', $capability)) {
             return false;
         }
 

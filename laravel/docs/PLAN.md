@@ -80,6 +80,12 @@ Elementor source (includes/, core/, modules/, assets/)
    images and embeds.
 5. **Editor.** Editor route, `elementor_ajax` and REST endpoints, preview, media library,
    `<x-elementor::builder :for="$page" />`.
+   **Partly done:** `/elementor/edit/{id}` loads; changing settings, adding a widget, the text editor
+   and publishing were tried in headless Edge. Still to do: media library and uploads, the
+   `builder` tag, templates, global colours and fonts, revisions, a proper Exit link, MySQL.
+   Removed because they only serve Elementor's hosted services: telemetry event tracker,
+   cloud library and AI modules. WordPress's browser files are refreshed with
+   `python laravel/tools/copy_wp_assets.py --wp <wordpress dir>`.
 6. **Extension.** `Elementor::widgets([...])` and `php artisan elementor:make-widget`.
 7. **Trim.** Delete modules and packages not loaded while editing, saving and rendering, in small
    batches with tests after each.

@@ -17,14 +17,10 @@ class Str {
 	 */
 	public static function encode_idn_url( $url ) {
 		return preg_replace_callback( '/(https?:\/\/)(.+)/', function ( $matches ) {
-			// WP >= 6.2-alpha
-			if ( class_exists( '\WpOrg\Requests\IdnaEncoder' ) ) {
-				$class = \WpOrg\Requests\IdnaEncoder::class;
-			} else {
-				$class = \Requests_IDNAEncoder::class;
-			}
+			// PHP's intl extension, when present; non-ASCII host names are otherwise left as they are.
+			$host = function_exists( 'idn_to_ascii' ) ? idn_to_ascii( $matches[2] ) : false;
 
-			return $matches[1] . $class::encode( $matches[2] );
+			return $matches[1] . ( $host ?: $matches[2] );
 		}, $url );
 	}
 

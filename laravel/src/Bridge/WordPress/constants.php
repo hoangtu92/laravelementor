@@ -1,7 +1,7 @@
 <?php
 
 defined( 'WPINC' ) || define( 'WPINC', 'wp-includes' );
-defined( 'WP_CONTENT_DIR' ) || define( 'WP_CONTENT_DIR', storage_path( 'app/elementor' ) );
+defined( 'WP_CONTENT_DIR' ) || define( 'WP_CONTENT_DIR', storage_path( 'app/public/elementor' ) );
 defined( 'WP_CONTENT_URL' ) || define( 'WP_CONTENT_URL', url( 'storage/elementor' ) );
 defined( 'WP_PLUGIN_DIR' ) || define( 'WP_PLUGIN_DIR', WP_CONTENT_DIR . '/plugins' );
 defined( 'WPMU_PLUGIN_DIR' ) || define( 'WPMU_PLUGIN_DIR', WP_CONTENT_DIR . '/mu-plugins' );
@@ -50,3 +50,32 @@ defined( 'OBJECT' ) || define( 'OBJECT', 'OBJECT' );
 defined( 'OBJECT_K' ) || define( 'OBJECT_K', 'OBJECT_K' );
 defined( 'ARRAY_A' ) || define( 'ARRAY_A', 'ARRAY_A' );
 defined( 'ARRAY_N' ) || define( 'ARRAY_N', 'ARRAY_N' );
+
+// Sizes.
+defined( 'KB_IN_BYTES' ) || define( 'KB_IN_BYTES', 1024 );
+defined( 'MB_IN_BYTES' ) || define( 'MB_IN_BYTES', 1024 * KB_IN_BYTES );
+defined( 'GB_IN_BYTES' ) || define( 'GB_IN_BYTES', 1024 * MB_IN_BYTES );
+
+// Cookie settings WordPress's scripts are told about. Laravel manages the real cookies.
+foreach ( [ 'COOKIEPATH' => '/', 'SITECOOKIEPATH' => '/', 'ADMIN_COOKIE_PATH' => '/', 'PLUGINS_COOKIE_PATH' => '/', 'COOKIE_DOMAIN' => '', 'COOKIEHASH' => 'laravel' ] as $name => $value ) {
+	defined( $name ) || define( $name, $value );
+}
+
+// No revisions yet.
+defined( 'WP_POST_REVISIONS' ) || define( 'WP_POST_REVISIONS', false );
+defined( 'AUTOSAVE_INTERVAL' ) || define( 'AUTOSAVE_INTERVAL', 60 );
+defined( 'EMPTY_TRASH_DAYS' ) || define( 'EMPTY_TRASH_DAYS', 30 );
+defined( 'MEDIA_TRASH' ) || define( 'MEDIA_TRASH', false );
+foreach ( [ 'TB_IN_BYTES' => 1024 ** 4, 'PB_IN_BYTES' => 1024 ** 5, 'EB_IN_BYTES' => 1024 ** 6, 'ZB_IN_BYTES' => 1024 ** 7, 'YB_IN_BYTES' => 1024 ** 8 ] as $name => $value ) {
+	defined( $name ) || define( $name, $value );
+}
+defined( 'WP_MEMORY_LIMIT' ) || define( 'WP_MEMORY_LIMIT', '256M' );
+defined( 'WP_MAX_MEMORY_LIMIT' ) || define( 'WP_MAX_MEMORY_LIMIT', '512M' );
+
+defined( 'WP_LANG_DIR' ) || define( 'WP_LANG_DIR', lang_path() );
+defined( 'FS_CHMOD_DIR' ) || define( 'FS_CHMOD_DIR', 0755 );
+defined( 'FS_CHMOD_FILE' ) || define( 'FS_CHMOD_FILE', 0644 );
+
+foreach ( [ 'UNCATEGORIZED' => 'uncategorized', 'HEADER' => 'header', 'FOOTER' => 'footer', 'SIDEBAR' => 'sidebar', 'NAVIGATION_OVERLAY' => 'navigation-overlay' ] as $name => $value ) {
+	defined( "WP_TEMPLATE_PART_AREA_{$name}" ) || define( "WP_TEMPLATE_PART_AREA_{$name}", $value );
+}

@@ -1,6 +1,6 @@
 <?php
 
-// Written for Laravel. No WordPress page query is running.
+// Written for Laravel. No WordPress page query is running: conditional tags are false.
 
 function is_embed( ...$args ) {
 	return false;
@@ -96,4 +96,36 @@ function get_queried_object_id() {
 
 function get_query_var( $query_var, $default_value = '' ) {
 	return $default_value;
+}
+
+function get_posts( $args = null ) {
+	$args = wp_parse_args( $args, [ 'numberposts' => 5, 'orderby' => 'date', 'order' => 'DESC', 'post_type' => 'post', 'post_status' => 'publish', 'no_found_rows' => true ] );
+
+	if ( ! empty( $args['include'] ) ) {
+		$args['post__in']    = wp_parse_id_list( $args['include'] );
+		$args['numberposts'] = -1;
+	}
+
+	$args['posts_per_page'] ??= $args['numberposts'];
+
+	return ( new WP_Query() )->query( $args );
+}
+
+function query_posts( $query ) {
+	$GLOBALS['wp_query'] = new WP_Query( $query );
+
+	return $GLOBALS['wp_query']->posts;
+}
+
+function wp_reset_query() {
+	unset( $GLOBALS['wp_query'] );
+}
+
+function wp_reset_postdata() {
+}
+
+function setup_postdata( $post ) {
+	$GLOBALS['post'] = get_post( $post );
+
+	return true;
 }

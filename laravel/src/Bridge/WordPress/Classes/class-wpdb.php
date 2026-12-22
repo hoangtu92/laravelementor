@@ -36,6 +36,22 @@ class wpdb {
 		return DB::connection( config( 'elementor.connection' ) );
 	}
 
+	public function get_blog_prefix( $blog_id = null ) {
+		return $this->prefix;
+	}
+
+	public function get_charset_collate() {
+		return '';
+	}
+
+	public function hide_errors() {
+		return false;
+	}
+
+	public function suppress_errors( $suppress = true ) {
+		return false;
+	}
+
 	public function prepare( $query, ...$args ) {
 		if ( 1 === count( $args ) && is_array( $args[0] ) ) {
 			$args = $args[0];
@@ -72,7 +88,7 @@ class wpdb {
 	}
 
 	public function get_results( $query = null, $output = 'OBJECT' ) {
-		$rows              = null === $query ? $this->last_result : $this->connection()->select( $query );
+		$rows              = null === $query ? $this->last_result : $this->select( $query );
 		$this->last_result = $rows;
 
 		if ( 'ARRAY_A' === $output ) {
@@ -94,6 +110,19 @@ class wpdb {
 		}
 
 		return $rows;
+	}
+
+	private function select( $query ) {
+		// MySQL's table check, answered for any database.
+		if ( preg_match( '/^\s*SHOW\s+TABLES\s+LIKE\s+\'(.*)\'\s*$/i', $query, $match ) ) {
+			$table  = stripslashes( $match[1] );
+			$schema = $this->connection()->getSchemaBuilder();
+			$prefix = $this->connection()->getTablePrefix();
+
+			return $schema->hasTable( substr( $table, strlen( $prefix ) ) ) ? [ (object) [ 'name' => $table ] ] : [];
+		}
+
+		return $this->connection()->select( $query );
 	}
 
 	public function get_row( $query = null, $output = 'OBJECT', $y = 0 ) {

@@ -16,6 +16,23 @@ require __DIR__.'/vendor/laravelementor/laravelementor/laravel/src/Bootstrap/i18
 
 Then check the boot with `php artisan elementor:boot`.
 
+## Editor
+
+Open `/elementor/edit/{id}`, where the id is `app(DocumentStore::class)->postId($page)`
+(the model must have been given content once: `$page->saveElementor([])` starts an empty page).
+
+Define who may use it; without these gates everything answers 403:
+
+```php
+Gate::define('edit-elementor', fn (User $user) => $user->is_admin);
+Gate::define('manage-elementor', fn (User $user) => $user->is_admin);          // global class cleanup, site settings
+Gate::define('elementor-unfiltered-html', fn (User $user) => $user->is_admin); // raw HTML and scripts
+```
+
+Generated CSS is written to the public disk, so run `php artisan storage:link`.
+The prefix and middleware are set in `config/elementor.php`; add `auth` to the middleware if
+guests should be sent to your login page. There is no media library yet, and the interface is English.
+
 ## Use
 
 Publish the browser files once, and again after rebuilding them:

@@ -171,3 +171,20 @@ function wp_print_styles( $handles = false ) {
 	return wp_styles()->do_items( $handles );
 }
 }
+
+if ( ! function_exists( 'wp_dequeue_style' ) ) {
+/**
+ * Removes a previously enqueued CSS stylesheet.
+ *
+ * @see WP_Dependencies::dequeue()
+ *
+ * @since 3.1.0
+ *
+ * @param string $handle Name of the stylesheet to be removed.
+ */
+function wp_dequeue_style( $handle ) {
+	_wp_scripts_maybe_doing_it_wrong( __FUNCTION__, $handle );
+
+	wp_styles()->dequeue( $handle );
+}
+}
