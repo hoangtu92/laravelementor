@@ -14,7 +14,7 @@ export function webpackShimsPlugin() {
 		name: 'elementor-webpack-shims',
 		enforce: 'pre',
 		load( id ) {
-			if ( id.split( '?' )[ 0 ] === PUBLIC_PATH_MODULE ) {
+			if ( id.split( '?' )[ 0 ].replaceAll( '\\', '/' ) === PUBLIC_PATH_MODULE.replaceAll( '\\', '/' ) ) {
 				return 'export {};';
 			}
 

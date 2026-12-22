@@ -31,3 +31,16 @@ $wpdb = $wpdb ?? new wpdb();
 global $wp_widget_factory;
 
 $wp_widget_factory = $wp_widget_factory ?? (object) [ 'widgets' => [] ];
+
+// WordPress turns bare URLs in text into embeds (oEmbed). Not supported: text stays as it is.
+global $wp_embed;
+
+$wp_embed = $wp_embed ?? new class() {
+	public function run_shortcode( $content ) {
+		return $content;
+	}
+
+	public function autoembed( $content ) {
+		return $content;
+	}
+};

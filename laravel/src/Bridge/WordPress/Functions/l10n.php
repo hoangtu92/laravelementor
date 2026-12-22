@@ -62,3 +62,7 @@ function determine_locale() {
 function is_rtl() {
 	return false;
 }
+
+function wp_get_list_item_separator() {
+	return ', ';
+}

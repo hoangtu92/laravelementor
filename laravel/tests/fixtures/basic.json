@@ -1,0 +1,16 @@
+[
+  {
+    "id": "c0000001", "elType": "container",
+    "settings": { "flex_direction": "column", "background_background": "classic", "background_color": "#F4F6FA" },
+    "elements": [
+      { "id": "h0000001", "elType": "widget", "widgetType": "heading",
+        "settings": { "title": "Hello from Laravel", "header_size": "h1", "align": "center", "title_color": "#1F3A93" }, "elements": [] },
+      { "id": "t0000001", "elType": "widget", "widgetType": "text-editor",
+        "settings": { "editor": "<p>Rendered by Elementor without WordPress.</p>" }, "elements": [] },
+      { "id": "n0000001", "elType": "widget", "widgetType": "counter",
+        "settings": { "starting_number": 0, "ending_number": 50, "title": "Widgets available" }, "elements": [] },
+      { "id": "b0000001", "elType": "widget", "widgetType": "button",
+        "settings": { "text": "Read more", "link": { "url": "https://example.com" }, "align": "center" }, "elements": [] }
+    ]
+  }
+]

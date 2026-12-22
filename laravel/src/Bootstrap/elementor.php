@@ -24,6 +24,7 @@ spl_autoload_register( function ( $class ) use ( $bridge ) {
 	}
 } );
 
+require_once dirname( __DIR__ ) . '/Bridge/Assets/core-scripts.php';
 require_once $package . '/elementor.php';
 
 do_action( 'plugins_loaded' );

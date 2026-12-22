@@ -23,6 +23,7 @@ return [
 		 * so we have to prefix it manually.
 		 */
 		function ( $file_path, $prefix, $content ) {
+			$file_path = str_replace( '\\', '/', $file_path ); // Windows paths.
 			$is_template_class_generator = (bool) preg_match( '/twig\/twig\/src\/Node\/ModuleNode\.php/', $file_path );
 
 			if ( ! $is_template_class_generator ) {
@@ -37,6 +38,7 @@ return [
 			);
 		},
 		function ( $file_path, $prefix, $content ) {
+			$file_path = str_replace( '\\', '/', $file_path ); // Windows paths.
 			$is_capture_node_file = (bool) preg_match( '/twig\/twig\/src\/Node\/CaptureNode\.php/', $file_path );
 
 			if ( ! $is_capture_node_file ) {
@@ -50,6 +52,7 @@ return [
 			);
 		},
 		function ( $file_path, $prefix, $content ) {
+			$file_path = str_replace( '\\', '/', $file_path ); // Windows paths.
 			$is_escaper_runtime_file = (bool) preg_match( '/twig\/twig\/src\/Runtime\/EscaperRuntime\.php/', $file_path );
 
 			if ( ! $is_escaper_runtime_file ) {
