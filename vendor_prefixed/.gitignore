@@ -1,2 +1,6 @@
 *
 !.gitignore
+
+# Laravel package: commit the generated Twig, so composer installs work without a build.
+!twig/
+!twig/**
