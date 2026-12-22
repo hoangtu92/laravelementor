@@ -16,7 +16,7 @@ function isFirstPartySource( id ) {
 
 	const path = id.split( '?' )[ 0 ];
 
-	return FIRST_PARTY_JS.test( path ) && path.startsWith( ROOT );
+	return FIRST_PARTY_JS.test( path ) && path.replaceAll( '\\', '/' ).startsWith( ROOT.replaceAll( '\\', '/' ) );
 }
 
 /**

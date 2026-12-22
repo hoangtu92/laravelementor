@@ -32,7 +32,7 @@ const LOADER_CALL = '__elementorLoadChunk';
  */
 function deriveChunkName( resolvedPath ) {
 	const withoutExtension = resolvedPath.replace( /\.(js|ts|jsx|tsx)$/, '' );
-	const segments = withoutExtension.split( '/' );
+	const segments = withoutExtension.split( /[\\/]/ );
 	const parent = segments[ segments.length - 2 ];
 	const leaf = segments[ segments.length - 1 ];
 

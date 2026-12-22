@@ -17,7 +17,7 @@ function isPackageSource( id ) {
 
 	const path = id.split( '?' )[ 0 ];
 
-	return TYPESCRIPT_SOURCE.test( path ) && path.startsWith( ROOT );
+	return TYPESCRIPT_SOURCE.test( path ) && path.replaceAll( '\\', '/' ).startsWith( ROOT.replaceAll( '\\', '/' ) );
 }
 
 /**

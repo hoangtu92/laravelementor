@@ -45,12 +45,12 @@
             "php-scoper add-prefix --output-dir=./vendor_prefixed/mixpanel --config=php-scoper/mixpanel-inc.php --force"
         ],
         "post-install-cmd": [
-            "@php composer run php-scoper",
-            "@php composer dump-autoload"
+            "@composer run php-scoper",
+            "@composer dump-autoload"
         ],
         "post-update-cmd": [
-            "@php composer run php-scoper",
-            "@php composer dump-autoload"
+            "@composer run php-scoper",
+            "@composer dump-autoload"
         ]
     },
     "config": {
