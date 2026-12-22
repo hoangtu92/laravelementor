@@ -126,6 +126,10 @@ export function assemblePlugin() {
 		cpSync( join( ROOT, file ), destination );
 	}
 
+	// Laravel package: the build folder is what gets installed, so it carries the guide. Copied
+	// here because the Markdown prune above drops every other document.
+	cpSync( join( ROOT, 'laravel', 'INSTALL.md' ), join( BUILD_DIR, 'INSTALL.md' ) );
+
 	console.log( `[vite:plugin] Assembled ${ files.length } files into build/ in ${ Date.now() - startedAt }ms` );
 }
 

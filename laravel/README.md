@@ -1,5 +1,8 @@
 # laravelementor
 
+To install the built package in an application, see [INSTALL.md](INSTALL.md). To update Elementor or
+the WordPress parts, see [docs/UPDATING.md](docs/UPDATING.md).
+
 Elementor 4.4.4, frozen and refactored to run inside Laravel. Early skeleton: the editor does not run yet.
 
 - Plan: [docs/PLAN.md](docs/PLAN.md)
