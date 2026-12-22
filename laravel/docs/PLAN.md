@@ -74,8 +74,8 @@ Elementor source (includes/, core/, modules/, assets/)
    Done when a document saves and reads back equal.
 4. **Renderer.** Script and style queue, CSS generation, `<x-elementor::render :for="$page" />`.
    **Partly done:** `php artisan elementor:render` produces HTML, CSS and scripts from JSON; all 50
-   widgets render with default settings (not checked visually). Still to do: the Blade component, asset
-   publishing, more than one render per page, images and embeds.
+   widgets render with default settings (not checked visually). `<x-elementor::render :elements="..." />` and asset
+   publishing work. Still to do: `:for="$model"` (needs step 3), images and embeds.
 5. **Editor.** Editor route, `elementor_ajax` and REST endpoints, preview, media library,
    `<x-elementor::builder :for="$page" />`.
 6. **Extension.** `Elementor::widgets([...])` and `php artisan elementor:make-widget`.

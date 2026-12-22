@@ -16,7 +16,8 @@ class RenderCommand extends Command
         $elements = json_decode((string) file_get_contents($this->argument('file')), true, flags: JSON_THROW_ON_ERROR);
 
         try {
-            $page = $renderer->render($elements);
+            $body = $renderer->block($elements);
+            $assets = $renderer->assets();
         } catch (\Throwable $e) {
             $this->line('BOOT-FAIL '.get_class($e).': '.$e->getMessage());
             $this->line('at '.$e->getFile().':'.$e->getLine());
@@ -25,7 +26,7 @@ class RenderCommand extends Command
         }
 
         $html = "<!doctype html>\n<html>\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
-            ."{$page['head']}</head>\n<body class=\"".e(implode(' ', $page['classes']))."\">\n{$page['body']}\n{$page['footer']}</body>\n</html>\n";
+            ."{$assets['head']}</head>\n<body>\n{$body}\n{$assets['footer']}</body>\n</html>\n";
 
         if ($out = $this->option('out')) {
             file_put_contents($out, $html);
