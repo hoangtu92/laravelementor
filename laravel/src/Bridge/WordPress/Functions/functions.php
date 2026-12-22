@@ -2682,3 +2682,31 @@ function wp_fuzzy_number_match( $expected, $actual, $precision = 1 ) {
 	return abs( (float) $expected - (float) $actual ) <= $precision;
 }
 }
+
+if ( ! function_exists( 'wp_delete_file' ) ) {
+/**
+ * Deletes a file.
+ *
+ * @since 4.2.0
+ * @since 6.7.0 A return value was added.
+ *
+ * @param string $file The path to the file to delete.
+ * @return bool True on success, false on failure.
+ */
+function wp_delete_file( $file ) {
+	/**
+	 * Filters the path of the file to delete.
+	 *
+	 * @since 2.1.0
+	 *
+	 * @param string $file Path to the file to delete.
+	 */
+	$delete = apply_filters( 'wp_delete_file', $file );
+
+	if ( ! empty( $delete ) ) {
+		return @unlink( $delete );
+	}
+
+	return false;
+}
+}

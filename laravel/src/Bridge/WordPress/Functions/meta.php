@@ -23,6 +23,10 @@ function add_metadata( $meta_type, $object_id, $meta_key, $meta_value, $unique =
 }
 
 function delete_metadata( $meta_type, $object_id, $meta_key, $meta_value = '', $delete_all = false ) {
+	if ( $delete_all ) {
+		return 'post' === $meta_type && delete_post_meta_by_key( $meta_key );
+	}
+
 	return 'post' === $meta_type && delete_post_meta( $object_id, $meta_key, $meta_value );
 }
 

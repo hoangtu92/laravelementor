@@ -357,6 +357,17 @@ function delete_post_meta( $post_id, $meta_key, $meta_value = '' ) {
 	return true;
 }
 
+// From every post at once.
+function delete_post_meta_by_key( $post_meta_key ) {
+	$deleted = laravelementor_table( 'el_postmeta' )->where( 'meta_key', $post_meta_key )->delete();
+
+	foreach ( array_keys( $GLOBALS['laravelementor_meta'] ?? [] ) as $post_id ) {
+		unset( $GLOBALS['laravelementor_meta'][ $post_id ][ $post_meta_key ] );
+	}
+
+	return $deleted > 0;
+}
+
 function get_post_statuses() {
 	return [ 'draft' => 'Draft', 'pending' => 'Pending Review', 'private' => 'Private', 'publish' => 'Published' ];
 }
