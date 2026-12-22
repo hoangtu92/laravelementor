@@ -3,8 +3,8 @@
 namespace LaravElementor\Documents;
 
 use Elementor\Plugin;
-use ReflectionFunction;
-use RuntimeException;
+use LaravElementor\Bootstrap\Loader;
+use LaravElementor\Support\Warnings;
 
 /**
  * Turns saved Elementor elements into HTML. Call block() for each piece of content on a
@@ -31,32 +31,46 @@ class Renderer
             return '';
         }
 
-        $this->boot();
+        Loader::boot();
 
-        $id = wp_insert_post([
+        // Exists only in memory: rendering content must not write it to the database.
+        return $this->post(wp_insert_post([
             'post_type' => 'page',
             'post_status' => 'publish',
+            'laravelementor_virtual' => true,
             'meta_input' => [
                 '_elementor_edit_mode' => 'builder',
                 '_elementor_template_type' => 'wp-page',
                 '_elementor_data' => wp_slash(json_encode($elements)),
             ],
-        ]);
+        ]));
+    }
+
+    /** The saved content of a document. */
+    public function post(int $id): string
+    {
+        Loader::boot();
 
         // WordPress always has a current post while a page renders; Elementor relies on it.
         $previous = $GLOBALS['post'] ?? null;
         $GLOBALS['post'] = get_post($id);
 
         try {
-            if (! $this->booted) {
-                Plugin::$instance->frontend->init();
-                do_action('wp_enqueue_scripts');
-                $this->booted = true;
-            }
+            $body = Warnings::logged(function () use ($id) {
+                if (! $this->booted) {
+                    Plugin::$instance->frontend->init();
+                    do_action('wp_enqueue_scripts');
+                    $this->booted = true;
+                }
 
-            $body = Plugin::$instance->frontend->get_builder_content($id, true);
+                return Plugin::$instance->frontend->get_builder_content($id, true);
+            });
         } finally {
             $GLOBALS['post'] = $previous;
+        }
+
+        if ($body === '') {
+            return '';
         }
 
         $this->pending = true;
@@ -97,27 +111,6 @@ class Renderer
                 print_footer_scripts();
             }),
         ];
-    }
-
-    private function boot(): void
-    {
-        if ($this->booted) {
-            return;
-        }
-
-        if (! str_ends_with(str_replace('\\', '/', (string) (new ReflectionFunction('__'))->getFileName()), '/Bootstrap/i18n.php')) {
-            throw new RuntimeException(
-                "Require the package's src/Bootstrap/i18n.php before vendor/autoload.php (see its README)."
-            );
-        }
-
-        require_once dirname(__DIR__).'/Bootstrap/elementor.php';
-
-        // Inline CSS: no files to write or serve for a document's own styles.
-        update_option('elementor_css_print_method', 'internal');
-
-        // The Kit holds global colours, fonts and layout defaults. WordPress creates it on activation.
-        \Elementor\Core\Kits\Manager::create_default_kit();
     }
 
     private function capture(callable $print): string

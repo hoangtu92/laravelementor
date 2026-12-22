@@ -13,7 +13,7 @@ class BootCommand extends Command
     public function handle(): int
     {
         try {
-            require dirname(__DIR__).'/Bootstrap/elementor.php';
+            \LaravElementor\Bootstrap\Loader::boot();
 
             $widgets = \Elementor\Plugin::$instance->widgets_manager->get_widget_types();
         } catch (\Throwable $e) {

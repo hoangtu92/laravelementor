@@ -1,33 +1,78 @@
 <?php
 
-// Written for Laravel. TEMPORARY: kept in memory, so every request starts with an empty
-// database. Replaced by real storage in docs/PLAN.md, step 3.
+// Written for Laravel: options in the el_options table, read once per process.
 
 $GLOBALS['laravelementor_options'] = [];
 
+function laravelementor_options_table() {
+	return \Illuminate\Support\Facades\DB::connection( config( 'elementor.connection' ) )->table( 'el_options' );
+}
+
+// [ found, value ]
+function laravelementor_read_option( $option ) {
+	if ( ! array_key_exists( $option, $GLOBALS['laravelementor_options'] ) ) {
+		$row = laravelementor_options_table()->where( 'option_name', $option )->first();
+
+		$GLOBALS['laravelementor_options'][ $option ] = $row ? [ true, maybe_unserialize( $row->option_value ) ] : [ false, null ];
+	}
+
+	[ $found, $value ] = $GLOBALS['laravelementor_options'][ $option ];
+
+	return [ $found, is_object( $value ) ? clone $value : $value ];
+}
+
 function get_option( $option, $default_value = false ) {
-	$value = array_key_exists( $option, $GLOBALS['laravelementor_options'] )
-		? $GLOBALS['laravelementor_options'][ $option ]
-		: apply_filters( "default_option_{$option}", $default_value, $option, func_num_args() > 1 );
+	$pre = apply_filters( "pre_option_{$option}", false, $option, $default_value );
+
+	if ( false !== $pre ) {
+		return $pre;
+	}
+
+	[ $found, $value ] = laravelementor_read_option( $option );
+
+	if ( ! $found ) {
+		return apply_filters( "default_option_{$option}", $default_value, $option, func_num_args() > 1 );
+	}
 
 	return apply_filters( "option_{$option}", $value, $option );
 }
 
 function update_option( $option, $value, $autoload = null ) {
-	$GLOBALS['laravelementor_options'][ $option ] = $value;
+	[ $found, $old ] = laravelementor_read_option( $option );
+
+	$value = apply_filters( "pre_update_option_{$option}", $value, $old, $option );
+
+	if ( $found && maybe_serialize( $value ) === maybe_serialize( $old ) ) {
+		return false;
+	}
+
+	laravelementor_options_table()->updateOrInsert( [ 'option_name' => $option ], [ 'option_value' => maybe_serialize( $value ) ] );
+	unset( $GLOBALS['laravelementor_options'][ $option ] );
+
+	if ( $found ) {
+		do_action( "update_option_{$option}", $old, $value, $option );
+		do_action( 'updated_option', $option, $old, $value );
+	} else {
+		do_action( "add_option_{$option}", $option, $value );
+		do_action( 'added_option', $option, $value );
+	}
 
 	return true;
 }
 
 function add_option( $option, $value = '', $deprecated = '', $autoload = null ) {
-	return ! array_key_exists( $option, $GLOBALS['laravelementor_options'] ) && update_option( $option, $value );
+	return ! laravelementor_read_option( $option )[0] && update_option( $option, $value );
 }
 
 function delete_option( $option ) {
-	$exists = array_key_exists( $option, $GLOBALS['laravelementor_options'] );
+	$deleted = laravelementor_options_table()->where( 'option_name', $option )->delete() > 0;
 	unset( $GLOBALS['laravelementor_options'][ $option ] );
 
-	return $exists;
+	if ( $deleted ) {
+		do_action( "delete_option_{$option}", $option );
+	}
+
+	return $deleted;
 }
 
 function get_site_option( $option, $default_value = false, $deprecated = true ) {
@@ -38,16 +83,17 @@ function update_site_option( $option, $value ) {
 	return update_option( $option, $value );
 }
 
+// Transients go to Laravel's cache, which handles expiry.
 function get_transient( $transient ) {
-	return get_option( "_transient_{$transient}" );
+	return \Illuminate\Support\Facades\Cache::get( "elementor:{$transient}", false );
 }
 
 function set_transient( $transient, $value, $expiration = 0 ) {
-	return update_option( "_transient_{$transient}", $value );
+	return \Illuminate\Support\Facades\Cache::put( "elementor:{$transient}", $value, $expiration > 0 ? (int) $expiration : null );
 }
 
 function delete_transient( $transient ) {
-	return delete_option( "_transient_{$transient}" );
+	return \Illuminate\Support\Facades\Cache::forget( "elementor:{$transient}" );
 }
 
 function get_site_transient( $transient ) {

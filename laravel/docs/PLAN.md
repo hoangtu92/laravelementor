@@ -69,13 +69,15 @@ Elementor source (includes/, core/, modules/, assets/)
 2. **Boot spike.** Hook engine, constants, load `elementor.php`, implement whatever throws.
    Done when `elementor/init` fires and core widgets are listed.
    **Passed** on PHP 8.6 and Laravel 13 (`php artisan elementor:boot`, command line only).
-   The database, users, queries and HTTP are temporary stand-ins.
+   At the time, the database was a stand-in.
 3. **Data.** Migrations, `$wpdb` adapter, documents, default Kit.
    Done when a document saves and reads back equal.
+   **Passed** on SQLite; MySQL not tried. No revisions, terms or media yet.
 4. **Renderer.** Script and style queue, CSS generation, `<x-elementor::render :for="$page" />`.
    **Partly done:** `php artisan elementor:render` produces HTML, CSS and scripts from JSON; all 50
    widgets render with default settings (not checked visually). `<x-elementor::render :elements="..." />` and asset
-   publishing work. Still to do: `:for="$model"` (needs step 3), images and embeds.
+   publishing work. `:for="$model"` works. Still to do:
+   images and embeds.
 5. **Editor.** Editor route, `elementor_ajax` and REST endpoints, preview, media library,
    `<x-elementor::builder :for="$page" />`.
 6. **Extension.** `Elementor::widgets([...])` and `php artisan elementor:make-widget`.

@@ -24,7 +24,29 @@ Publish the browser files once, and again after rebuilding them:
 php artisan vendor:publish --tag=elementor-assets --force
 ```
 
-Place saved Elementor content (`_elementor_data`, as JSON or an array) in any view:
+Create the tables with `php artisan migrate`, then give a model page builder content:
+
+```php
+use LaravElementor\Documents\HasElementor;
+
+class Page extends Model
+{
+    use HasElementor;
+}
+
+$page->saveElementor($elements);   // through Elementor's Document::save()
+$page->elementorElements();
+```
+
+```blade
+<x-elementor::render :for="$page" />
+```
+
+Saving from your own code is allowed. Who else may edit is decided by two gates you define:
+`edit-elementor`, and `elementor-unfiltered-html` for raw HTML and scripts. Without the second,
+scripts are stripped on save.
+
+You can also pass content you hold yourself (`_elementor_data`, as JSON or an array):
 
 ```blade
 <x-elementor::render :elements="$page->content" />

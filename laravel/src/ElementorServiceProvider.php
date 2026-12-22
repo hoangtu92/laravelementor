@@ -22,6 +22,8 @@ class ElementorServiceProvider extends ServiceProvider
     {
         Blade::componentNamespace('LaravElementor\\View\\Components', 'elementor');
 
+        $this->loadMigrationsFrom(__DIR__.'/../database/migrations');
+
         $this->app->make(Kernel::class)->pushMiddleware(Http\Middleware\InjectAssets::class);
 
         if ($this->app->runningInConsole()) {

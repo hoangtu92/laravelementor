@@ -44,3 +44,9 @@ $wp_embed = $wp_embed ?? new class() {
 		return $content;
 	}
 };
+
+// Result formats of $wpdb.
+defined( 'OBJECT' ) || define( 'OBJECT', 'OBJECT' );
+defined( 'OBJECT_K' ) || define( 'OBJECT_K', 'OBJECT_K' );
+defined( 'ARRAY_A' ) || define( 'ARRAY_A', 'ARRAY_A' );
+defined( 'ARRAY_N' ) || define( 'ARRAY_N', 'ARRAY_N' );

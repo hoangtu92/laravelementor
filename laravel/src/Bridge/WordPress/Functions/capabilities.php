@@ -1,9 +1,9 @@
 <?php
 
-// Written for Laravel. Nobody may do anything until the editor maps these to Gate.
+// Written for Laravel: see LaravElementor\Support\Access.
 
 function current_user_can( $capability, ...$args ) {
-	return false;
+	return \LaravElementor\Support\Access::allows( (string) $capability );
 }
 
 function user_can( $user, $capability, ...$args ) {

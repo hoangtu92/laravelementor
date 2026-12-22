@@ -85,36 +85,138 @@ function get_post_types_by_support( $feature, $operator = 'and' ) {
 	) );
 }
 
-// TEMPORARY: posts and post meta live in memory until docs/PLAN.md, step 3.
+// Written for Laravel: posts and post meta in the el_posts and el_postmeta tables.
+// Posts with an id from LARAVELEMENTOR_VIRTUAL_ID up exist only in memory: they carry content
+// that is rendered without being saved.
 
-$GLOBALS['laravelementor_posts'] = [];
-$GLOBALS['laravelementor_meta']  = [];
+define( 'LARAVELEMENTOR_VIRTUAL_ID', 900000000 );
+
+$GLOBALS['laravelementor_posts']   = [];
+$GLOBALS['laravelementor_meta']    = [];
+$GLOBALS['laravelementor_virtual'] = 0;
+
+function laravelementor_table( $name ) {
+	return \Illuminate\Support\Facades\DB::connection( config( 'elementor.connection' ) )->table( $name );
+}
+
+function laravelementor_flush_cache() {
+	$keep = fn ( $id ) => $id >= LARAVELEMENTOR_VIRTUAL_ID;
+
+	$GLOBALS['laravelementor_posts']   = array_filter( $GLOBALS['laravelementor_posts'], $keep, ARRAY_FILTER_USE_KEY );
+	$GLOBALS['laravelementor_meta']    = array_filter( $GLOBALS['laravelementor_meta'], $keep, ARRAY_FILTER_USE_KEY );
+	$GLOBALS['laravelementor_options'] = [];
+}
+
+function laravelementor_post_row( $id ) {
+	if ( ! array_key_exists( $id, $GLOBALS['laravelementor_posts'] ) && $id > 0 && $id < LARAVELEMENTOR_VIRTUAL_ID ) {
+		$row = laravelementor_table( 'el_posts' )->where( 'ID', $id )->first();
+
+		if ( $row ) {
+			$row = (array) $row;
+
+			foreach ( [ 'ID', 'post_author', 'post_parent', 'menu_order', 'comment_count' ] as $column ) {
+				$row[ $column ] = (int) $row[ $column ];
+			}
+
+			$GLOBALS['laravelementor_posts'][ $id ] = $row;
+		}
+	}
+
+	return $GLOBALS['laravelementor_posts'][ $id ] ?? null;
+}
 
 function wp_insert_post( $postarr, $wp_error = false, $fire_after_hooks = true ) {
-	$data = (array) wp_unslash( $postarr );
-	$id   = (int) ( $data['ID'] ?? 0 ) ?: count( $GLOBALS['laravelementor_posts'] ) + 1;
-	$meta = $data['meta_input'] ?? [];
-	unset( $data['meta_input'] );
+	$data    = (array) wp_unslash( $postarr );
+	$id      = (int) ( $data['ID'] ?? 0 );
+	$meta    = $data['meta_input'] ?? [];
+	$virtual = ! empty( $data['laravelementor_virtual'] ) || $id >= LARAVELEMENTOR_VIRTUAL_ID;
+	$old     = $id ? laravelementor_post_row( $id ) : null;
+	$now     = now()->toDateTimeString();
+	$gmt     = now()->utc()->toDateTimeString();
 
-	$GLOBALS['laravelementor_posts'][ $id ] = [ 'ID' => $id ] + $data + [
-		'post_type'     => 'post',
-		'post_status'   => 'draft',
-		'post_title'    => '',
-		'post_content'  => '',
-		'post_excerpt'  => '',
-		'post_parent'   => 0,
-		'post_author'   => get_current_user_id(),
-		'post_password' => '',
-		'post_name'     => '',
-		'post_date'     => now()->toDateTimeString(),
-		'post_modified' => now()->toDateTimeString(),
+	if ( $id && ! $old ) {
+		return $wp_error ? new WP_Error( 'invalid_post', 'Invalid post ID.' ) : 0;
+	}
+
+	$columns = [
+		'post_author' => get_current_user_id(), 'post_date' => $now, 'post_date_gmt' => $gmt, 'post_content' => '',
+		'post_title' => '', 'post_excerpt' => '', 'post_status' => 'draft', 'comment_status' => 'closed',
+		'ping_status' => 'closed', 'post_password' => '', 'post_name' => '', 'to_ping' => '', 'pinged' => '',
+		'post_content_filtered' => '', 'post_parent' => 0, 'guid' => '', 'menu_order' => 0, 'post_type' => 'post',
+		'post_mime_type' => '', 'comment_count' => 0,
 	];
+
+	$row = array_merge( $old ?? $columns, array_intersect_key( $data, $columns ) );
+
+	$row['post_modified']     = $now;
+	$row['post_modified_gmt'] = $gmt;
+	unset( $row['ID'] );
+
+	if ( $virtual ) {
+		$id = $id ?: LARAVELEMENTOR_VIRTUAL_ID + ++$GLOBALS['laravelementor_virtual'];
+
+		$GLOBALS['laravelementor_posts'][ $id ] = [ 'ID' => $id ] + $row;
+	} else {
+		if ( $old ) {
+			laravelementor_table( 'el_posts' )->where( 'ID', $id )->update( $row );
+		} else {
+			$id = (int) laravelementor_table( 'el_posts' )->insertGetId( $row, 'ID' );
+		}
+
+		unset( $GLOBALS['laravelementor_posts'][ $id ] );
+	}
 
 	foreach ( $meta as $key => $value ) {
 		update_post_meta( $id, $key, $value );
 	}
 
+	if ( ! $virtual ) {
+		$post = get_post( $id );
+
+		do_action( 'save_post', $id, $post, (bool) $old );
+		do_action( 'wp_insert_post', $id, $post, (bool) $old );
+	}
+
 	return $id;
+}
+
+function wp_update_post( $postarr = [], $wp_error = false, $fire_after_hooks = true ) {
+	$data = (array) $postarr;
+
+	if ( empty( $data['ID'] ) ) {
+		return $wp_error ? new WP_Error( 'invalid_post', 'Invalid post ID.' ) : 0;
+	}
+
+	return wp_insert_post( $data, $wp_error );
+}
+
+function wp_delete_post( $post_id = 0, $force_delete = false ) {
+	$post = get_post( $post_id );
+
+	if ( ! $post ) {
+		return false;
+	}
+
+	do_action( 'before_delete_post', $post->ID, $post );
+
+	if ( $post->ID < LARAVELEMENTOR_VIRTUAL_ID ) {
+		laravelementor_table( 'el_postmeta' )->where( 'post_id', $post->ID )->delete();
+		laravelementor_table( 'el_posts' )->where( 'ID', $post->ID )->delete();
+	}
+
+	unset( $GLOBALS['laravelementor_posts'][ $post->ID ], $GLOBALS['laravelementor_meta'][ $post->ID ] );
+
+	do_action( 'deleted_post', $post->ID, $post );
+
+	return $post;
+}
+
+function clean_post_cache( $post ) {
+	$id = is_object( $post ) ? $post->ID : (int) $post;
+
+	if ( $id < LARAVELEMENTOR_VIRTUAL_ID ) {
+		unset( $GLOBALS['laravelementor_posts'][ $id ], $GLOBALS['laravelementor_meta'][ $id ] );
+	}
 }
 
 function get_post( $post = null, $output = 'OBJECT', $filter = 'raw' ) {
@@ -123,10 +225,19 @@ function get_post( $post = null, $output = 'OBJECT', $filter = 'raw' ) {
 	}
 
 	$post = $post ?: ( $GLOBALS['post'] ?? null );
-	$id   = is_object( $post ) ? $post->ID : (int) $post;
-	$data = $GLOBALS['laravelementor_posts'][ $id ] ?? null;
+	$data = laravelementor_post_row( is_object( $post ) ? (int) $post->ID : (int) $post );
 
-	return $data ? new WP_Post( (object) $data ) : null;
+	if ( ! $data ) {
+		return null;
+	}
+
+	$object = new WP_Post( (object) $data );
+
+	if ( 'ARRAY_A' === $output ) {
+		return $object->to_array();
+	}
+
+	return $object;
 }
 
 function get_the_ID() {
@@ -157,29 +268,84 @@ function post_password_required( $post = null ) {
 	return false;
 }
 
-function get_post_meta( $post_id, $key = '', $single = false ) {
-	$all = $GLOBALS['laravelementor_meta'][ (int) $post_id ] ?? [];
+// All meta of a post: key => list of stored (possibly serialized) values.
+function laravelementor_post_meta( $post_id ) {
+	if ( ! isset( $GLOBALS['laravelementor_meta'][ $post_id ] ) ) {
+		$all = [];
 
-	if ( '' === $key ) {
-		return array_map( fn ( $value ) => [ $value ], $all );
+		if ( $post_id > 0 && $post_id < LARAVELEMENTOR_VIRTUAL_ID ) {
+			foreach ( laravelementor_table( 'el_postmeta' )->where( 'post_id', $post_id )->orderBy( 'meta_id' )->get() as $row ) {
+				$all[ $row->meta_key ][] = $row->meta_value;
+			}
+		}
+
+		$GLOBALS['laravelementor_meta'][ $post_id ] = $all;
 	}
 
-	if ( ! array_key_exists( $key, $all ) ) {
-		return $single ? '' : [];
-	}
-
-	return $single ? $all[ $key ] : [ $all[ $key ] ];
+	return $GLOBALS['laravelementor_meta'][ $post_id ];
 }
 
-// One value per key: enough for Elementor's document meta.
+function get_post_meta( $post_id, $key = '', $single = false ) {
+	$all = laravelementor_post_meta( (int) $post_id );
+
+	if ( '' === $key ) {
+		return $all;
+	}
+
+	$values = array_map( 'maybe_unserialize', $all[ $key ] ?? [] );
+
+	return $single ? ( $values[0] ?? '' ) : $values;
+}
+
+function add_post_meta( $post_id, $meta_key, $meta_value, $unique = false ) {
+	$post_id = (int) $post_id;
+	$all     = laravelementor_post_meta( $post_id );
+
+	if ( $unique && isset( $all[ $meta_key ] ) ) {
+		return false;
+	}
+
+	$stored = (string) maybe_serialize( wp_unslash( $meta_value ) );
+
+	if ( $post_id < LARAVELEMENTOR_VIRTUAL_ID ) {
+		laravelementor_table( 'el_postmeta' )->insert( [ 'post_id' => $post_id, 'meta_key' => $meta_key, 'meta_value' => $stored ] );
+	}
+
+	$GLOBALS['laravelementor_meta'][ $post_id ][ $meta_key ][] = $stored;
+
+	return true;
+}
+
 function update_post_meta( $post_id, $meta_key, $meta_value, $prev_value = '' ) {
-	$GLOBALS['laravelementor_meta'][ (int) $post_id ][ $meta_key ] = wp_unslash( $meta_value );
+	$post_id = (int) $post_id;
+
+	if ( ! isset( laravelementor_post_meta( $post_id )[ $meta_key ] ) ) {
+		return add_post_meta( $post_id, $meta_key, $meta_value );
+	}
+
+	$stored = (string) maybe_serialize( wp_unslash( $meta_value ) );
+
+	if ( $post_id < LARAVELEMENTOR_VIRTUAL_ID ) {
+		laravelementor_table( 'el_postmeta' )->where( 'post_id', $post_id )->where( 'meta_key', $meta_key )->update( [ 'meta_value' => $stored ] );
+	}
+
+	$GLOBALS['laravelementor_meta'][ $post_id ][ $meta_key ] = [ $stored ];
 
 	return true;
 }
 
 function delete_post_meta( $post_id, $meta_key, $meta_value = '' ) {
-	unset( $GLOBALS['laravelementor_meta'][ (int) $post_id ][ $meta_key ] );
+	$post_id = (int) $post_id;
+
+	if ( ! isset( laravelementor_post_meta( $post_id )[ $meta_key ] ) ) {
+		return false;
+	}
+
+	if ( $post_id < LARAVELEMENTOR_VIRTUAL_ID ) {
+		laravelementor_table( 'el_postmeta' )->where( 'post_id', $post_id )->where( 'meta_key', $meta_key )->delete();
+	}
+
+	unset( $GLOBALS['laravelementor_meta'][ $post_id ][ $meta_key ] );
 
 	return true;
 }
