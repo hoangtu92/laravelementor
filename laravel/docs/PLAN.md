@@ -88,6 +88,8 @@ Elementor source (includes/, core/, modules/, assets/)
    cloud library and AI modules. WordPress's browser files are refreshed with
    `python laravel/tools/copy_wp_assets.py --wp <wordpress dir>`.
 6. **Extension.** `Elementor::widgets([...])` and `php artisan elementor:make-widget`.
+   **Done** for widgets. Dynamic tags, custom controls and widget scripts or styles have no helper;
+   they use Elementor\'s own hooks and are untried.
 7. **Trim.** Delete modules and packages not loaded while editing, saving and rendering, in small
    batches with tests after each.
 8. **Harden.** Review HTML widget, SVG upload and editor permissions.

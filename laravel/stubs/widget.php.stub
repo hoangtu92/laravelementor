@@ -1,0 +1,51 @@
+<?php
+
+namespace {{ namespace }};
+
+use Elementor\Controls_Manager;
+use Elementor\Widget_Base;
+
+class {{ class }} extends Widget_Base
+{
+    /** Saved with the content: renaming it orphans widgets already on pages. */
+    public function get_name(): string
+    {
+        return '{{ name }}';
+    }
+
+    public function get_title(): string
+    {
+        return '{{ title }}';
+    }
+
+    public function get_icon(): string
+    {
+        return 'eicon-code';
+    }
+
+    public function get_categories(): array
+    {
+        return ['app'];
+    }
+
+    protected function register_controls(): void
+    {
+        $this->start_controls_section('content', ['label' => 'Content']);
+
+        $this->add_control('heading', [
+            'label' => 'Heading',
+            'type' => Controls_Manager::TEXT,
+            'default' => '{{ title }}',
+        ]);
+
+        $this->end_controls_section();
+    }
+
+    /** Runs for the public page and, through the server, for the editor's preview. */
+    protected function render(): void
+    {
+        echo view('{{ view }}', [
+            'settings' => $this->get_settings_for_display(),
+        ])->render();
+    }
+}

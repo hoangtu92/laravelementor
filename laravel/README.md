@@ -46,6 +46,27 @@ PHP's `upload_max_filesize` and `post_max_size` also apply). Files go to the pub
 `elementor/uploads`. Smaller sizes are made with PHP's `gd` extension. SVG, video and in-editor
 cropping are not supported. Deleting an image does not remove it from pages that show it.
 
+## Your own widgets
+
+```
+php artisan elementor:make-widget LatestPosts
+```
+
+This creates `app/Elementor/Widgets/LatestPosts.php` and `resources/views/elementor/latest-posts.blade.php`.
+Register it in a service provider:
+
+```php
+public function boot(): void
+{
+    \LaravElementor\Elementor::widgets([\App\Elementor\Widgets\LatestPosts::class]);
+}
+```
+
+Widgets are ordinary Elementor widgets, so Elementor's widget documentation applies. They appear
+first in the editor's panel under your app's name. Settings are typed by editors: print them with
+`{{ }}`. Do not add constructor arguments, as Elementor creates widgets itself; use `app()` inside
+`render()`. Changing `get_name()` later hides widgets already placed on pages.
+
 ## Use
 
 Publish the browser files once, and again after rebuilding them:

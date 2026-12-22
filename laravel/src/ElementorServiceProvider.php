@@ -30,7 +30,7 @@ class ElementorServiceProvider extends ServiceProvider
         $this->app->make(Kernel::class)->pushMiddleware(Http\Middleware\InjectAssets::class);
 
         if ($this->app->runningInConsole()) {
-            $this->commands([Console\BootCommand::class, Console\RenderCommand::class]);
+            $this->commands([Console\BootCommand::class, Console\RenderCommand::class, Console\MakeWidgetCommand::class]);
 
             $this->publishes([
                 __DIR__.'/../config/elementor.php' => config_path('elementor.php'),

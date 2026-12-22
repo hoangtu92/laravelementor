@@ -147,7 +147,10 @@ abstract class Document extends Controls_Stack {
 	 * @static
 	 */
 	protected static function get_editor_panel_categories() {
-		return Plugin::$instance->elements_manager->get_categories();
+		$categories = Plugin::$instance->elements_manager->get_categories();
+
+		// Laravel package: the app's own widgets first, not below Elementor's promotions.
+		return isset( $categories['app'] ) ? [ 'app' => $categories['app'] ] + $categories : $categories;
 	}
 
 	/**
