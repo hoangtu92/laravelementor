@@ -18,8 +18,16 @@ Then check the boot with `php artisan elementor:boot`.
 
 ## Editor
 
-Open `/elementor/edit/{id}`, where the id is `app(DocumentStore::class)->postId($page)`
-(the model must have been given content once: `$page->saveElementor([])` starts an empty page).
+Put an edit button next to any model using `HasElementor`:
+
+```blade
+<x-elementor::builder :for="$page" />
+<x-elementor::builder :for="$page" return="/admin/pages" class="btn">Design</x-elementor::builder>
+```
+
+It shows only to people who may edit, creates the page's content on first use, and the editor's
+Exit button leads back to `return` (by default, the page showing the link). Override
+`elementorUrl()` on the model to point the editor's "view page" links at your public page.
 
 Define who may use it; without these gates everything answers 403:
 

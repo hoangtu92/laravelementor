@@ -6,6 +6,8 @@ use LaravElementor\Http\Controllers\EditorController;
 Route::prefix(config('elementor.route'))
     ->middleware(config('elementor.middleware'))
     ->group(function () {
+        // Behind <x-elementor::builder>: creates the model's document if needed, then edits it.
+        Route::get('open', [EditorController::class, 'open'])->middleware('signed:relative')->name('elementor.open');
         Route::get('edit/{post}', [EditorController::class, 'edit'])->whereNumber('post')->name('elementor.edit');
         Route::get('preview', [EditorController::class, 'preview'])->name('elementor.preview');
 

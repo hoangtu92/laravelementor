@@ -56,3 +56,8 @@ JS
 
 // From WordPress's default filters: keep a lone "<" in text from being read as a tag.
 add_filter( 'pre_kses', 'wp_pre_kses_less_than' );
+
+// There is no WordPress to exit to. Registered as a translation, so no rebuild is needed.
+add_action( 'elementor/editor/after_enqueue_scripts', function () {
+	wp_add_inline_script( 'wp-i18n', 'wp.i18n.setLocaleData( { "Exit to WordPress": [ "Exit" ] }, "elementor" );' );
+} );

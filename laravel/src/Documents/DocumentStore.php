@@ -4,6 +4,7 @@ namespace LaravElementor\Documents;
 
 use Elementor\Plugin;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\DB;
 use LaravElementor\Bootstrap\Loader;
 use LaravElementor\Support\Access;
@@ -24,6 +25,32 @@ class DocumentStore
             ->value('post_id');
 
         return $id === null ? null : (int) $id;
+    }
+
+    /** The model's document, creating an empty one if it has none. */
+    public function ensure(Model $model): int
+    {
+        if (! $model->exists) {
+            throw new RuntimeException('Save the model before attaching Elementor content to it.');
+        }
+
+        Loader::boot();
+
+        return $this->postId($model) ?? DB::connection(config('elementor.connection'))->transaction(fn () => $this->create($model));
+    }
+
+    /** The model a document belongs to, if it still exists. */
+    public function model(int $postId): ?Model
+    {
+        $link = $this->table()->where('post_id', $postId)->first();
+
+        if (! $link) {
+            return null;
+        }
+
+        $class = Relation::getMorphedModel($link->documentable_type) ?? $link->documentable_type;
+
+        return class_exists($class) ? $class::find($link->documentable_id) : null;
     }
 
     /**
@@ -93,6 +120,9 @@ class DocumentStore
         $id = wp_insert_post([
             'post_type' => 'page',
             'post_status' => 'publish',
+            // Shown in the editor's title bar.
+            'post_title' => wp_slash((string) ($model->getAttribute('title') ?? $model->getAttribute('name')
+                ?? class_basename($model).' '.$model->getKey())),
             'meta_input' => ['_elementor_edit_mode' => 'builder', '_elementor_template_type' => 'wp-page'],
         ]);
 

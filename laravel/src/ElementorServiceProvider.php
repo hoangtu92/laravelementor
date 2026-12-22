@@ -24,6 +24,7 @@ class ElementorServiceProvider extends ServiceProvider
 
         $this->loadMigrationsFrom(__DIR__.'/../database/migrations');
 
+        $this->loadViewsFrom(__DIR__.'/../resources/views', 'elementor');
         $this->loadRoutesFrom(__DIR__.'/../routes/editor.php');
 
         $this->app->make(Kernel::class)->pushMiddleware(Http\Middleware\InjectAssets::class);

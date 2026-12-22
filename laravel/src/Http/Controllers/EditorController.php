@@ -3,10 +3,15 @@
 namespace LaravElementor\Http\Controllers;
 
 use Elementor\Plugin;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
 use LaravElementor\Bootstrap\Loader;
+use LaravElementor\Documents\DocumentStore;
+use LaravElementor\Documents\HasElementor;
 use LaravElementor\Media\Library;
 use LaravElementor\Support\Halt;
 use LaravElementor\Support\Warnings;
@@ -16,10 +21,26 @@ use LaravElementor\Support\Warnings;
  */
 class EditorController
 {
-    public function edit(int $post): Response
+    /** Target of the signed link <x-elementor::builder> prints. */
+    public function open(Request $request, DocumentStore $documents): RedirectResponse
     {
-        return $this->wordpress(function () use ($post) {
+        abort_unless(Gate::allows('edit-elementor'), 403);
+
+        $class = Relation::getMorphedModel((string) $request->query('type')) ?? (string) $request->query('type');
+        abort_unless(is_subclass_of($class, Model::class) && in_array(HasElementor::class, class_uses_recursive($class), true), 404);
+
+        $id = $documents->ensure($class::findOrFail($request->query('id')));
+        $request->session()->put("elementor.return.{$id}", (string) $request->query('return'));
+
+        return redirect()->route('elementor.edit', $id);
+    }
+
+    public function edit(Request $request, int $post, DocumentStore $documents): Response
+    {
+        return $this->wordpress(function () use ($request, $post, $documents) {
             abort_unless(get_post($post) !== null, 404);
+
+            $this->linkToApp($post, $documents->model($post), $request->session()->get("elementor.return.{$post}"));
 
             $_GET['post'] = $_REQUEST['post'] = (string) $post;
             $_GET['action'] = $_REQUEST['action'] = 'elementor';
@@ -125,6 +146,25 @@ class EditorController
 
             return response(wp_json_encode($data), $result->get_status())->header('Content-Type', 'application/json');
         });
+    }
+
+    /** Points the editor's exit and "view page" links at the app instead of wp-admin. */
+    private function linkToApp(int $post, ?Model $model, ?string $return): void
+    {
+        $view = $model?->elementorUrl();
+        $exit = $return ?: $view ?: url('/');
+
+        foreach (['exit_to_dashboard', 'all_post_type', 'main_dashboard'] as $link) {
+            add_filter("elementor/document/urls/{$link}", fn () => $exit);
+        }
+
+        add_filter('elementor/document/config', function (array $config, $id) use ($post, $view, $exit) {
+            if ((int) $id === $post) {
+                $config['urls']['permalink'] = $config['urls']['wp_preview'] = $view ?: $exit;
+            }
+
+            return $config;
+        }, 100, 2);
     }
 
     private function wordpress(callable $callback, bool $admin = true): Response

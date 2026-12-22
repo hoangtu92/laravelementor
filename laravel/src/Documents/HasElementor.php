@@ -17,6 +17,12 @@ trait HasElementor
         });
     }
 
+    /** The public address of this model, for the editor's "view page" links. Override it. */
+    public function elementorUrl(): ?string
+    {
+        return null;
+    }
+
     /** @param  array<int, array<string, mixed>>  $elements */
     public function saveElementor(array $elements): void
     {
