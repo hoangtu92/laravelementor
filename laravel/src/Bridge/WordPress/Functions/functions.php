@@ -2499,3 +2499,186 @@ function reset_mbstring_encoding() {
 	mbstring_binary_safe_encoding( true );
 }
 }
+
+if ( ! function_exists( 'wp_get_upload_dir' ) ) {
+/**
+ * Retrieves uploads directory information.
+ *
+ * Same as wp_upload_dir() but "light weight" as it doesn't attempt to create the uploads directory.
+ * Intended for use in themes, when only 'basedir' and 'baseurl' are needed, generally in all cases
+ * when not uploading files.
+ *
+ * @since 4.5.0
+ *
+ * @see wp_upload_dir()
+ *
+ * @return array See wp_upload_dir() for description.
+ * @phpstan-return array{
+ *                     path: non-empty-string,
+ *                     url: non-empty-string,
+ *                     subdir: string,
+ *                     basedir: non-empty-string,
+ *                     baseurl: non-empty-string,
+ *                     error: non-empty-string|false,
+ *                 }
+ */
+function wp_get_upload_dir() {
+	return wp_upload_dir( null, false );
+}
+}
+
+if ( ! function_exists( 'wp_ext2type' ) ) {
+/**
+ * Retrieves the file type based on the extension name.
+ *
+ * @since 2.5.0
+ *
+ * @param string $ext The extension to search.
+ * @return string|null The file type, example: audio, video, document, spreadsheet, etc.
+ */
+function wp_ext2type( $ext ) {
+	$ext = strtolower( $ext );
+
+	$ext2type = wp_get_ext_types();
+
+	return array_find_key(
+		$ext2type,
+		fn( $exts ) => in_array( $ext, $exts, true )
+	);
+}
+}
+
+if ( ! function_exists( 'mysql2date' ) ) {
+/**
+ * Converts given MySQL date string into a different format.
+ *
+ *  - `$format` should be a PHP date format string.
+ *  - 'U' and 'G' formats will return an integer sum of timestamp with timezone offset.
+ *  - `$date` is expected to be local time in MySQL format (`Y-m-d H:i:s`).
+ *
+ * Historically UTC time could be passed to the function to produce Unix timestamp.
+ *
+ * If `$translate` is true then the given date and format string will
+ * be passed to `wp_date()` for translation.
+ *
+ * @since 0.71
+ *
+ * @param string $format    Format of the date to return.
+ * @param string $date      Date string to convert.
+ * @param bool   $translate Whether the return date should be translated. Default true.
+ * @return string|int|false Integer if `$format` is 'U' or 'G', string otherwise.
+ *                          False on failure.
+ *
+ * @phpstan-return ( $format is 'U'|'G' ? int|false : string|false )
+ */
+function mysql2date( $format, $date, $translate = true ) {
+	if ( empty( $date ) ) {
+		return false;
+	}
+
+	$timezone = wp_timezone();
+	$datetime = date_create( $date, $timezone );
+
+	if ( false === $datetime ) {
+		return false;
+	}
+
+	// Returns a sum of timestamp with timezone offset. Ideally should never be used.
+	if ( 'G' === $format || 'U' === $format ) {
+		return $datetime->getTimestamp() + $datetime->getOffset();
+	}
+
+	if ( $translate ) {
+		return wp_date( $format, $datetime->getTimestamp(), $timezone );
+	}
+
+	return $datetime->format( $format );
+}
+}
+
+if ( ! function_exists( 'path_join' ) ) {
+/**
+ * Joins two filesystem paths together.
+ *
+ * For example, 'give me $path relative to $base'. If the $path is absolute,
+ * then it the full path is returned.
+ *
+ * @since 2.5.0
+ *
+ * @param string $base Base path.
+ * @param string $path Path relative to $base.
+ * @return string The path with the base or absolute path.
+ *
+ * @phpstan-return non-falsy-string
+ */
+function path_join( $base, $path ) {
+	if ( path_is_absolute( $path ) ) {
+		return $path;
+	}
+
+	return rtrim( $base, '/' ) . '/' . $path;
+}
+}
+
+if ( ! function_exists( 'path_is_absolute' ) ) {
+/**
+ * Tests if a given filesystem path is absolute.
+ *
+ * For example, '/foo/bar', or 'c:\windows'.
+ *
+ * @since 2.5.0
+ *
+ * @param string $path File path.
+ * @return bool True if path is absolute, false is not absolute.
+ *
+ * @phpstan-assert-if-true =non-falsy-string $path
+ * @phpstan-return ( $path is non-falsy-string ? bool : false )
+ */
+function path_is_absolute( $path ) {
+	/*
+	 * Check to see if the path is a stream and check to see if its an actual
+	 * path or file as realpath() does not support stream wrappers.
+	 */
+	if ( wp_is_stream( $path ) && ( is_dir( $path ) || is_file( $path ) ) ) {
+		return true;
+	}
+
+	/*
+	 * This is definitive if true but fails if $path does not exist or contains
+	 * a symbolic link.
+	 */
+	if ( realpath( $path ) === $path ) {
+		return true;
+	}
+
+	if ( strlen( $path ) === 0 || '.' === $path[0] ) {
+		return false;
+	}
+
+	// Windows allows absolute paths like this.
+	if ( preg_match( '#^[a-zA-Z]:\\\\#', $path ) ) {
+		return true;
+	}
+
+	// A path starting with / or \ is absolute; anything else is relative.
+	return ( '/' === $path[0] || '\\' === $path[0] );
+}
+}
+
+if ( ! function_exists( 'wp_fuzzy_number_match' ) ) {
+/**
+ * Checks if two numbers are nearly the same.
+ *
+ * This is similar to using `round()` but the precision is more fine-grained.
+ *
+ * @since 5.3.0
+ *
+ * @param int|float $expected  The expected value.
+ * @param int|float $actual    The actual number.
+ * @param int|float $precision Optional. The allowed variation. Default 1.
+ * @return bool Whether the numbers match within the specified precision.
+ */
+function wp_fuzzy_number_match( $expected, $actual, $precision = 1 ) {
+	return abs( (float) $expected - (float) $actual ) <= $precision;
+}
+}

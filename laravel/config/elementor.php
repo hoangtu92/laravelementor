@@ -9,6 +9,9 @@ return [
     'route' => 'elementor',
     'middleware' => ['web'],
 
+    // Largest image that can be uploaded to the media library.
+    'upload_max_kb' => 8192,
+
     // Elementor's source is the root of this package.
     'path' => dirname(__DIR__, 2),
 ];

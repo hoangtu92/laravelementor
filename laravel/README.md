@@ -31,7 +31,12 @@ Gate::define('elementor-unfiltered-html', fn (User $user) => $user->is_admin); /
 
 Generated CSS is written to the public disk, so run `php artisan storage:link`.
 The prefix and middleware are set in `config/elementor.php`; add `auth` to the middleware if
-guests should be sent to your login page. There is no media library yet, and the interface is English.
+guests should be sent to your login page. The interface is English.
+
+The media library takes JPEG, PNG, GIF, WebP and AVIF images up to `upload_max_kb` (8 MB by default;
+PHP's `upload_max_filesize` and `post_max_size` also apply). Files go to the public disk under
+`elementor/uploads`. Smaller sizes are made with PHP's `gd` extension. SVG, video and in-editor
+cropping are not supported. Deleting an image does not remove it from pages that show it.
 
 ## Use
 

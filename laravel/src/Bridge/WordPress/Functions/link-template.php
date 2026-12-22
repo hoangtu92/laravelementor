@@ -218,3 +218,179 @@ function get_dashboard_url( $user_id = 0, $path = '', $scheme = 'admin' ) {
 	return apply_filters( 'user_dashboard_url', $url, $user_id, $path, $scheme );
 }
 }
+
+if ( ! function_exists( 'get_attachment_link' ) ) {
+/**
+ * Retrieves the permalink for an attachment.
+ *
+ * This can be used in the WordPress Loop or outside of it.
+ *
+ * @since 2.0.0
+ *
+ * @global WP_Rewrite $wp_rewrite WordPress rewrite component.
+ *
+ * @param int|WP_Post $post      Optional. Post ID or object. Default uses the global `$post`.
+ * @param bool        $leavename Optional. Whether to keep the page name. Default false.
+ * @return string The attachment permalink.
+ */
+function get_attachment_link( $post = null, $leavename = false ) {
+	global $wp_rewrite;
+
+	$link = false;
+
+	$post             = get_post( $post );
+	$force_plain_link = wp_force_plain_post_permalink( $post );
+	$parent_id        = $post->post_parent;
+	$parent           = $parent_id ? get_post( $parent_id ) : false;
+	$parent_valid     = true; // Default for no parent.
+	if (
+		$parent_id &&
+		(
+			$post->post_parent === $post->ID ||
+			! $parent ||
+			! is_post_type_viewable( get_post_type( $parent ) )
+		)
+	) {
+		// Post is either its own parent or parent post unavailable.
+		$parent_valid = false;
+	}
+
+	if ( $force_plain_link || ! $parent_valid ) {
+		$link = false;
+	} elseif ( $wp_rewrite->using_permalinks() && $parent ) {
+		if ( 'page' === $parent->post_type ) {
+			$parentlink = _get_page_link( $post->post_parent ); // Ignores page_on_front.
+		} else {
+			$parentlink = get_permalink( $post->post_parent );
+		}
+
+		if ( is_numeric( $post->post_name ) || str_contains( get_option( 'permalink_structure' ), '%category%' ) ) {
+			$name = 'attachment/' . $post->post_name; // <permalink>/<int>/ is paged so we use the explicit attachment marker.
+		} else {
+			$name = $post->post_name;
+		}
+
+		if ( ! str_contains( $parentlink, '?' ) ) {
+			$link = user_trailingslashit( trailingslashit( $parentlink ) . '%postname%' );
+		}
+
+		if ( ! $leavename ) {
+			$link = str_replace( '%postname%', $name, $link );
+		}
+	} elseif ( $wp_rewrite->using_permalinks() && ! $leavename ) {
+		$link = home_url( user_trailingslashit( $post->post_name ) );
+	}
+
+	if ( ! $link ) {
+		$link = home_url( '/?attachment_id=' . $post->ID );
+	}
+
+	/**
+	 * Filters the permalink for an attachment.
+	 *
+	 * @since 2.0.0
+	 * @since 5.6.0 Providing an empty string will now disable
+	 *              the view attachment page link on the media modal.
+	 *
+	 * @param string $link    The attachment's permalink.
+	 * @param int    $post_id Attachment ID.
+	 */
+	return apply_filters( 'attachment_link', $link, $post->ID );
+}
+}
+
+if ( ! function_exists( 'wp_force_plain_post_permalink' ) ) {
+/**
+ * Determine whether post should always use a plain permalink structure.
+ *
+ * @since 5.7.0
+ *
+ * @param int|WP_Post|null $post   Optional. Post ID or post object. Defaults to global $post.
+ * @param bool|null        $sample Optional. Whether to force consideration based on sample links.
+ *                                 If omitted, a sample link is generated if a post object is passed
+ *                                 with the filter property set to 'sample'.
+ * @return bool Whether to use a plain permalink structure.
+ */
+function wp_force_plain_post_permalink( $post = null, $sample = null ) {
+	if (
+		null === $sample &&
+		is_object( $post ) &&
+		isset( $post->filter ) &&
+		'sample' === $post->filter
+	) {
+		$sample = true;
+	} else {
+		$post     = get_post( $post );
+		$sample ??= false;
+	}
+
+	if ( ! $post ) {
+		return true;
+	}
+
+	$post_status_obj = get_post_status_object( get_post_status( $post ) );
+	$post_type_obj   = get_post_type_object( get_post_type( $post ) );
+
+	if ( ! $post_status_obj || ! $post_type_obj ) {
+		return true;
+	}
+
+	if (
+		// Publicly viewable links never have plain permalinks.
+		is_post_status_viewable( $post_status_obj ) ||
+		(
+			// Private posts don't have plain permalinks if the user can read them.
+			$post_status_obj->private &&
+			current_user_can( 'read_post', $post->ID )
+		) ||
+		// Protected posts don't have plain links if getting a sample URL.
+		( $post_status_obj->protected && $sample )
+	) {
+		return false;
+	}
+
+	return true;
+}
+}
+
+if ( ! function_exists( 'get_edit_user_link' ) ) {
+/**
+ * Retrieves the edit user link.
+ *
+ * @since 3.5.0
+ *
+ * @param int $user_id Optional. User ID. Defaults to the current user.
+ * @return string URL to edit user page or empty string.
+ */
+function get_edit_user_link( $user_id = null ) {
+	if ( ! $user_id ) {
+		$user_id = get_current_user_id();
+	}
+
+	if ( empty( $user_id ) || ! current_user_can( 'edit_user', $user_id ) ) {
+		return '';
+	}
+
+	$user = get_userdata( $user_id );
+
+	if ( ! $user ) {
+		return '';
+	}
+
+	if ( get_current_user_id() === $user->ID ) {
+		$link = get_edit_profile_url( $user->ID );
+	} else {
+		$link = add_query_arg( 'user_id', $user->ID, self_admin_url( 'user-edit.php' ) );
+	}
+
+	/**
+	 * Filters the user edit link.
+	 *
+	 * @since 3.5.0
+	 *
+	 * @param string $link    The edit link.
+	 * @param int    $user_id User ID.
+	 */
+	return apply_filters( 'get_edit_user_link', $link, $user->ID );
+}
+}

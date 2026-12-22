@@ -129,3 +129,11 @@ function setup_postdata( $post ) {
 
 	return true;
 }
+
+function in_the_loop() {
+	return false;
+}
+
+function is_main_query() {
+	return false;
+}

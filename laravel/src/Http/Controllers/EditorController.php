@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
 use LaravElementor\Bootstrap\Loader;
+use LaravElementor\Media\Library;
 use LaravElementor\Support\Halt;
 use LaravElementor\Support\Warnings;
 
@@ -73,13 +74,38 @@ class EditorController
 
         return $this->wordpress(function () use ($request) {
             $action = (string) $request->input('action');
-            $this->checkNonce($request->input('_nonce') ?? $request->input('_wpnonce') ?? $request->input('_ajax_nonce'));
+            // WordPress's media window reads without a token; other sites cannot read the answer.
+            if (! in_array($action, ['query-attachments', 'get-attachment'], true)) {
+                $this->checkNonce($request->input('_nonce') ?? $request->input('_wpnonce')
+                    ?? $request->input('_ajax_nonce') ?? $request->input('nonce'));
+            }
 
             ob_start();
             do_action("wp_ajax_{$action}");
 
             // WordPress answers 0 for an unknown action.
             return response(ob_get_clean() ?: '0')->header('Content-Type', 'application/json');
+        });
+    }
+
+    /** The media window's uploader. */
+    public function upload(Request $request, Library $library): Response
+    {
+        return $this->wordpress(function () use ($request, $library) {
+            $this->checkNonce($request->input('_wpnonce'));
+
+            try {
+                $file = $request->file('async-upload') ?? throw new \RuntimeException('No file was received.');
+                $id = $library->store($file, (int) $request->input('post_id'));
+                $result = ['success' => true, 'data' => wp_prepare_attachment_for_js($id)];
+            } catch (\Illuminate\Validation\ValidationException|\RuntimeException $e) {
+                $result = ['success' => false, 'data' => [
+                    'message' => $e->getMessage(),
+                    'filename' => $request->file('async-upload')?->getClientOriginalName() ?? '',
+                ]];
+            }
+
+            return response(wp_json_encode($result))->header('Content-Type', 'application/json');
         });
     }
 

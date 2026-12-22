@@ -1,7 +1,6 @@
 <?php
 
 // Written for Laravel. Post types are registered in memory, as in WordPress.
-// Posts themselves do not exist yet: docs/PLAN.md, step 3.
 
 // Capability names of a post type, as WordPress derives them.
 function laravelementor_post_type_caps( $singular, $plural, $overrides = [] ) {
@@ -18,21 +17,29 @@ function laravelementor_post_type_caps( $singular, $plural, $overrides = [] ) {
 	return (object) ( (array) $overrides + $caps );
 }
 
-$GLOBALS['_wp_post_type_features'] = [ 'post' => [], 'page' => [] ];
+$GLOBALS['_wp_post_type_features'] = [ 'post' => [], 'page' => [], 'attachment' => [] ];
 $GLOBALS['wp_post_types']          = [];
 
-foreach ( [ 'post' => 'Posts', 'page' => 'Pages' ] as $laravelementor_type => $laravelementor_label ) {
+foreach ( [ 'post' => [ 'Posts', 'Post' ], 'page' => [ 'Pages', 'Page' ], 'attachment' => [ 'Media', 'Media' ] ] as $laravelementor_type => [ $laravelementor_plural, $laravelementor_singular ] ) {
 	$GLOBALS['wp_post_types'][ $laravelementor_type ] = (object) [
-		'name'   => $laravelementor_type,
-		'label'  => $laravelementor_label,
-		'public' => true,
-		'labels' => (object) [ 'name' => $laravelementor_label, 'singular_name' => rtrim( $laravelementor_label, 's' ) ],
-		'cap'    => laravelementor_post_type_caps( $laravelementor_type, "{$laravelementor_type}s" ),
+		'name'               => $laravelementor_type,
+		'label'              => $laravelementor_plural,
+		'public'             => true,
+		'publicly_queryable' => 'page' !== $laravelementor_type,
+		'_builtin'           => true,
+		'_edit_link'         => '',
+		'hierarchical'       => 'page' === $laravelementor_type,
+		'labels'             => (object) [ 'name' => $laravelementor_plural, 'singular_name' => $laravelementor_singular ],
+		'cap'                => laravelementor_post_type_caps(
+			'attachment' === $laravelementor_type ? 'post' : $laravelementor_type,
+			'attachment' === $laravelementor_type ? 'posts' : "{$laravelementor_type}s"
+		),
 	];
 }
 
 function register_post_type( $post_type, $args = [] ) {
-	$args           = (array) $args + [ 'public' => false, 'label' => $post_type ];
+	$args           = (array) $args + [ 'public' => false, 'label' => $post_type, '_builtin' => false, 'hierarchical' => false, '_edit_link' => '' ];
+	$args          += [ 'publicly_queryable' => $args['public'] ];
 	$args['name']   = $post_type;
 	$args['labels'] = (object) ( (array) ( $args['labels'] ?? [] ) + [ 'name' => $args['label'], 'singular_name' => $args['label'] ] );
 	$args['cap']    = laravelementor_post_type_caps( 'post', 'posts', $args['capabilities'] ?? [] );
@@ -348,27 +355,6 @@ function delete_post_meta( $post_id, $meta_key, $meta_value = '' ) {
 	unset( $GLOBALS['laravelementor_meta'][ $post_id ][ $meta_key ] );
 
 	return true;
-}
-
-// No media library yet.
-function wp_attachment_is_image( $post = null ) {
-	return false;
-}
-
-function wp_attachment_is( $type, $post = null ) {
-	return false;
-}
-
-function get_attached_file( $attachment_id, $unfiltered = false ) {
-	return false;
-}
-
-function wp_get_attachment_url( $attachment_id = 0 ) {
-	return false;
-}
-
-function wp_get_attachment_metadata( $attachment_id = 0, $unfiltered = false ) {
-	return false;
 }
 
 function get_post_statuses() {
@@ -833,5 +819,703 @@ function register_post_status( $post_status, $args = array() ) {
 	$wp_post_statuses[ $post_status ] = $args;
 
 	return $args;
+}
+}
+
+if ( ! function_exists( 'wp_attachment_is_image' ) ) {
+/**
+ * Determines whether an attachment is an image.
+ *
+ * For more information on this and similar theme functions, check out
+ * the {@link https://developer.wordpress.org/themes/basics/conditional-tags/
+ * Conditional Tags} article in the Theme Developer Handbook.
+ *
+ * @since 2.1.0
+ * @since 4.2.0 Modified into wrapper for wp_attachment_is() and
+ *              allowed WP_Post object to be passed.
+ *
+ * @param int|WP_Post $post Optional. Attachment ID or object. Default is global $post.
+ * @return bool Whether the attachment is an image.
+ */
+function wp_attachment_is_image( $post = null ) {
+	return wp_attachment_is( 'image', $post );
+}
+}
+
+if ( ! function_exists( 'wp_attachment_is' ) ) {
+/**
+ * Verifies an attachment is of a given type.
+ *
+ * @since 4.2.0
+ *
+ * @param string      $type Attachment type. Accepts `image`, `audio`, `video`, or a file extension.
+ * @param int|WP_Post $post Optional. Attachment ID or object. Default is global $post.
+ * @return bool True if an accepted type or a matching file extension, false otherwise.
+ */
+function wp_attachment_is( $type, $post = null ) {
+	$post = get_post( $post );
+
+	if ( ! $post ) {
+		return false;
+	}
+
+	$file = get_attached_file( $post->ID );
+
+	if ( ! $file ) {
+		return false;
+	}
+
+	if ( str_starts_with( $post->post_mime_type, $type . '/' ) ) {
+		return true;
+	}
+
+	$check = wp_check_filetype( $file );
+
+	if ( empty( $check['ext'] ) ) {
+		return false;
+	}
+
+	$ext = $check['ext'];
+
+	if ( 'import' !== $post->post_mime_type ) {
+		return $type === $ext;
+	}
+
+	switch ( $type ) {
+		case 'image':
+			$image_exts = array( 'jpg', 'jpeg', 'jpe', 'gif', 'png', 'webp', 'avif', 'heic' );
+			return in_array( $ext, $image_exts, true );
+
+		case 'audio':
+			return in_array( $ext, wp_get_audio_extensions(), true );
+
+		case 'video':
+			return in_array( $ext, wp_get_video_extensions(), true );
+
+		default:
+			return $type === $ext;
+	}
+}
+}
+
+if ( ! function_exists( 'get_attached_file' ) ) {
+/**
+ * Retrieves attached file path based on attachment ID.
+ *
+ * By default the path will go through the {@see 'get_attached_file'} filter, but
+ * passing `true` to the `$unfiltered` argument will return the file path unfiltered.
+ *
+ * The function works by retrieving the `_wp_attached_file` post meta value.
+ * This is a convenience function to prevent looking up the meta name and provide
+ * a mechanism for sending the attached filename through a filter.
+ *
+ * @since 2.0.0
+ *
+ * @param int  $attachment_id Attachment ID.
+ * @param bool $unfiltered    Optional. Whether to skip the {@see 'get_attached_file'} filter.
+ *                            Default false.
+ * @return string|false The file path to where the attached file should be, false otherwise.
+ */
+function get_attached_file( $attachment_id, $unfiltered = false ) {
+	$file = get_post_meta( $attachment_id, '_wp_attached_file', true );
+
+	// If the file is relative, prepend upload dir.
+	if ( $file && ! str_starts_with( $file, '/' ) && ! preg_match( '|^.:\\\|', $file ) ) {
+		$uploads = wp_get_upload_dir();
+		if ( false === $uploads['error'] ) {
+			$file = $uploads['basedir'] . "/$file";
+		}
+	}
+
+	if ( $unfiltered ) {
+		return $file;
+	}
+
+	/**
+	 * Filters the attached file based on the given ID.
+	 *
+	 * @since 2.1.0
+	 *
+	 * @param string|false $file          The file path to where the attached file should be, false otherwise.
+	 * @param int          $attachment_id Attachment ID.
+	 */
+	return apply_filters( 'get_attached_file', $file, $attachment_id );
+}
+}
+
+if ( ! function_exists( 'update_attached_file' ) ) {
+/**
+ * Updates attachment file path based on attachment ID.
+ *
+ * Used to update the file path of the attachment, which uses post meta name
+ * `_wp_attached_file` to store the path of the attachment.
+ *
+ * @since 2.1.0
+ *
+ * @param int    $attachment_id Attachment ID.
+ * @param string $file          File path for the attachment.
+ * @return int|bool Meta ID if the `_wp_attached_file` key didn't exist for the attachment.
+ *                  True on successful update, false on failure or if the `$file` value passed
+ *                  to the function is the same as the one that is already in the database.
+ */
+function update_attached_file( $attachment_id, $file ) {
+	if ( ! get_post( $attachment_id ) ) {
+		return false;
+	}
+
+	/**
+	 * Filters the path to the attached file to update.
+	 *
+	 * @since 2.1.0
+	 *
+	 * @param string $file          Path to the attached file to update.
+	 * @param int    $attachment_id Attachment ID.
+	 */
+	$file = apply_filters( 'update_attached_file', $file, $attachment_id );
+
+	$file = _wp_relative_upload_path( $file );
+	if ( $file ) {
+		return update_post_meta( $attachment_id, '_wp_attached_file', $file );
+	} else {
+		return delete_post_meta( $attachment_id, '_wp_attached_file' );
+	}
+}
+}
+
+if ( ! function_exists( '_wp_relative_upload_path' ) ) {
+/**
+ * Returns relative path to an uploaded file.
+ *
+ * The path is relative to the current upload dir.
+ *
+ * @since 2.9.0
+ * @access private
+ *
+ * @param string $path Full path to the file.
+ * @return string Relative path on success, unchanged path on failure.
+ */
+function _wp_relative_upload_path( $path ) {
+	$new_path = $path;
+
+	$uploads = wp_get_upload_dir();
+	if ( str_starts_with( $new_path, $uploads['basedir'] ) ) {
+			$new_path = str_replace( $uploads['basedir'], '', $new_path );
+			$new_path = ltrim( $new_path, '/' );
+	}
+
+	/**
+	 * Filters the relative path to an uploaded file.
+	 *
+	 * @since 2.9.0
+	 *
+	 * @param string $new_path Relative path to the file.
+	 * @param string $path     Full path to the file.
+	 */
+	return apply_filters( '_wp_relative_upload_path', $new_path, $path );
+}
+}
+
+if ( ! function_exists( 'wp_get_attachment_url' ) ) {
+/**
+ * Retrieves the URL for an attachment.
+ *
+ * @since 2.1.0
+ *
+ * @global string $pagenow The filename of the current screen.
+ *
+ * @param int $attachment_id Optional. Attachment post ID. Defaults to global $post.
+ * @return string|false Attachment URL, otherwise false.
+ */
+function wp_get_attachment_url( $attachment_id = 0 ) {
+	global $pagenow;
+
+	$attachment_id = (int) $attachment_id;
+
+	$post = get_post( $attachment_id );
+
+	if ( ! $post ) {
+		return false;
+	}
+
+	if ( 'attachment' !== $post->post_type ) {
+		return false;
+	}
+
+	$url = '';
+	// Get attached file.
+	$file = get_post_meta( $post->ID, '_wp_attached_file', true );
+	if ( $file ) {
+		// Get upload directory.
+		$uploads = wp_get_upload_dir();
+		if ( $uploads && false === $uploads['error'] ) {
+			// Check that the upload base exists in the file location.
+			if ( str_starts_with( $file, $uploads['basedir'] ) ) {
+				// Replace file location with url location.
+				$url = str_replace( $uploads['basedir'], $uploads['baseurl'], $file );
+			} elseif ( str_contains( $file, 'wp-content/uploads' ) ) {
+				// Get the directory name relative to the basedir (back compat for pre-2.7 uploads).
+				$url = trailingslashit( $uploads['baseurl'] . '/' . _wp_get_attachment_relative_path( $file ) ) . wp_basename( $file );
+			} else {
+				// It's a newly-uploaded file, therefore $file is relative to the basedir.
+				$url = $uploads['baseurl'] . "/$file";
+			}
+		}
+	}
+
+	/*
+	 * If any of the above options failed, Fallback on the GUID as used pre-2.7,
+	 * not recommended to rely upon this.
+	 */
+	if ( ! $url ) {
+		$url = get_the_guid( $post->ID );
+	}
+
+	// On SSL front end, URLs should be HTTPS.
+	if ( is_ssl() && ! is_admin() && 'wp-login.php' !== $pagenow ) {
+		$url = set_url_scheme( $url );
+	}
+
+	/**
+	 * Filters the attachment URL.
+	 *
+	 * @since 2.1.0
+	 *
+	 * @param string $url           URL for the given attachment.
+	 * @param int    $attachment_id Attachment post ID.
+	 */
+	$url = apply_filters( 'wp_get_attachment_url', $url, $post->ID );
+
+	if ( ! $url ) {
+		return false;
+	}
+
+	return $url;
+}
+}
+
+if ( ! function_exists( 'wp_get_attachment_metadata' ) ) {
+/**
+ * Retrieves attachment metadata for attachment ID.
+ *
+ * @since 2.1.0
+ * @since 6.0.0 The `$filesize` value was added to the returned array.
+ * @since 7.1.0 `false` is now returned if the metadata is not an array, and when the result is
+ *              filtered the `sizes` key is always an array when present.
+ *
+ * @param int  $attachment_id Attachment post ID. Defaults to global $post.
+ * @param bool $unfiltered    Optional. If true, filters are not run. Default false.
+ * @return array|false {
+ *     Attachment metadata. False on failure.
+ *
+ *     @type int    $width      The width of the attachment.
+ *     @type int    $height     The height of the attachment.
+ *     @type string $file       The file path relative to `wp-content/uploads`.
+ *     @type array  $sizes      Keys are size slugs, each value is an array containing
+ *                              'file', 'width', 'height', and 'mime-type'.
+ *     @type array  $image_meta Image metadata.
+ *     @type int    $filesize   File size of the attachment.
+ * }
+ *
+ * @phpstan-return array{
+ *                     width?: int<1, max>,
+ *                     height?: int<1, max>,
+ *                     file?: non-empty-string,
+ *                     filesize?: int<0, max>,
+ *                     original_image?: non-empty-string,
+ *                     source_image?: non-empty-string,
+ *                     sizes?: array<non-empty-string, array{
+ *                                                         file: non-empty-string,
+ *                                                         width: int<1, max>,
+ *                                                         height: int<1, max>,
+ *                                                         'mime-type': non-empty-string,
+ *                                                         filesize?: int<0, max>,
+ *                                                         ...
+ *                                                     }>,
+ *                     image_meta?: array{
+ *                                      aperture: numeric-string|int,
+ *                                      credit: string,
+ *                                      camera: string,
+ *                                      caption: string,
+ *                                      created_timestamp: numeric-string|int,
+ *                                      copyright: string,
+ *                                      focal_length: numeric-string|int,
+ *                                      iso: numeric-string|int,
+ *                                      shutter_speed: numeric-string|int,
+ *                                      title: string,
+ *                                      orientation: numeric-string|int,
+ *                                      keywords: list<string>,
+ *                                      alt: string,
+ *                                  },
+ *                     ...
+ *                 }|false
+ */
+function wp_get_attachment_metadata( $attachment_id = 0, $unfiltered = false ) {
+	$attachment_id = (int) $attachment_id;
+
+	if ( ! $attachment_id ) {
+		$post = get_post();
+
+		if ( ! $post ) {
+			return false;
+		}
+
+		$attachment_id = $post->ID;
+	}
+
+	$data = get_post_meta( $attachment_id, '_wp_attachment_metadata', true );
+
+	if ( ! is_array( $data ) || ! $data ) {
+		return false;
+	}
+
+	if ( $unfiltered ) {
+		return $data;
+	}
+
+	/**
+	 * Filters the attachment meta data.
+	 *
+	 * @since 2.1.0
+	 *
+	 * @param array $data          Array of meta data for the given attachment.
+	 * @param int   $attachment_id Attachment post ID.
+	 */
+	$data = apply_filters( 'wp_get_attachment_metadata', $data, $attachment_id );
+
+	if ( ! is_array( $data ) ) {
+		return false;
+	}
+
+	if ( array_key_exists( 'sizes', $data ) && ! is_array( $data['sizes'] ) ) {
+		$data['sizes'] = array();
+	}
+
+	return $data;
+}
+}
+
+if ( ! function_exists( 'wp_update_attachment_metadata' ) ) {
+/**
+ * Updates metadata for an attachment.
+ *
+ * @since 2.1.0
+ *
+ * @param int   $attachment_id Attachment post ID.
+ * @param array $data          Attachment meta data.
+ * @return int|bool Whether the metadata was successfully updated.
+ *                  True on success, the Meta ID if the key didn't exist.
+ *                  False if $post is invalid, on failure, or if $data is the same as the existing metadata.
+ */
+function wp_update_attachment_metadata( $attachment_id, $data ) {
+	$attachment_id = (int) $attachment_id;
+
+	$post = get_post( $attachment_id );
+
+	if ( ! $post ) {
+		return false;
+	}
+
+	/**
+	 * Filters the updated attachment meta data.
+	 *
+	 * @since 2.1.0
+	 *
+	 * @param array $data          Array of updated attachment meta data.
+	 * @param int   $attachment_id Attachment post ID.
+	 */
+	$data = apply_filters( 'wp_update_attachment_metadata', $data, $post->ID );
+	if ( $data ) {
+		return update_post_meta( $post->ID, '_wp_attachment_metadata', $data );
+	} else {
+		return delete_post_meta( $post->ID, '_wp_attachment_metadata' );
+	}
+}
+}
+
+if ( ! function_exists( 'wp_get_attachment_thumb_url' ) ) {
+/**
+ * Retrieves URL for an attachment thumbnail.
+ *
+ * @since 2.1.0
+ * @since 6.1.0 Changed to use wp_get_attachment_image_url().
+ *
+ * @param int $post_id Optional. Attachment ID. Default is the ID of the global `$post`.
+ * @return string|false Thumbnail URL on success, false on failure.
+ */
+function wp_get_attachment_thumb_url( $post_id = 0 ) {
+	$post_id = (int) $post_id;
+
+	/*
+	 * This uses image_downsize() which also looks for the (very) old format $image_meta['thumb']
+	 * when the newer format $image_meta['sizes']['thumbnail'] doesn't exist.
+	 */
+	$thumbnail_url = wp_get_attachment_image_url( $post_id, 'thumbnail' );
+
+	if ( empty( $thumbnail_url ) ) {
+		return false;
+	}
+
+	/**
+	 * Filters the attachment thumbnail URL.
+	 *
+	 * @since 2.1.0
+	 *
+	 * @param string $thumbnail_url URL for the attachment thumbnail.
+	 * @param int    $post_id       Attachment ID.
+	 */
+	return apply_filters( 'wp_get_attachment_thumb_url', $thumbnail_url, $post_id );
+}
+}
+
+if ( ! function_exists( 'wp_mime_type_icon' ) ) {
+/**
+ * Retrieves the icon for a MIME type or attachment.
+ *
+ * @since 2.1.0
+ * @since 6.5.0 Added the `$preferred_ext` parameter.
+ *
+ * @param string|int $mime          MIME type or attachment ID.
+ * @param string     $preferred_ext File format to prefer in return. Default '.png'.
+ * @return string|false Icon URL, or false if no icon was found.
+ */
+function wp_mime_type_icon( $mime = 0, $preferred_ext = '.png' ) {
+	$icon = false;
+	if ( ! is_numeric( $mime ) ) {
+		$cached_icon = wp_cache_get( "mime_type_icon_$mime" );
+		if ( is_string( $cached_icon ) ) {
+			$icon = $cached_icon;
+		}
+	}
+
+	// Check if preferred file format variable is present and is a validly formatted file extension.
+	if ( ! empty( $preferred_ext ) && is_string( $preferred_ext ) && ! str_starts_with( $preferred_ext, '.' ) ) {
+		$preferred_ext = '.' . strtolower( $preferred_ext );
+	}
+
+	$post_id = 0;
+	if ( empty( $icon ) ) {
+		$post_mimes = array();
+		if ( is_numeric( $mime ) ) {
+			$mime = (int) $mime;
+			$post = get_post( $mime );
+			if ( $post ) {
+				$post_id = (int) $post->ID;
+				$file    = get_attached_file( $post_id );
+				$ext     = preg_replace( '/^.+?\.([^.]+)$/', '$1', $file );
+				if ( ! empty( $ext ) ) {
+					$post_mimes[] = $ext;
+					$ext_type     = wp_ext2type( $ext );
+					if ( $ext_type ) {
+						$post_mimes[] = $ext_type;
+					}
+				}
+				$mime = $post->post_mime_type;
+			} else {
+				$mime = 0;
+			}
+		} else {
+			$post_mimes[] = $mime;
+		}
+
+		$icon_files = wp_cache_get( 'icon_files' );
+
+		if ( ! is_array( $icon_files ) ) {
+			/**
+			 * Filters the icon directory path.
+			 *
+			 * @since 2.0.0
+			 *
+			 * @param string $path Icon directory absolute path.
+			 */
+			$icon_dir = apply_filters( 'icon_dir', ABSPATH . WPINC . '/images/media' );
+
+			/**
+			 * Filters the icon directory URI.
+			 *
+			 * @since 2.0.0
+			 *
+			 * @param string $uri Icon directory URI.
+			 */
+			$icon_dir_uri = apply_filters( 'icon_dir_uri', includes_url( 'images/media' ) );
+
+			/**
+			 * Filters the array of icon directory URIs.
+			 *
+			 * @since 2.5.0
+			 *
+			 * @param string[] $uris Array of icon directory URIs keyed by directory absolute path.
+			 */
+			$dirs       = apply_filters( 'icon_dirs', array( $icon_dir => $icon_dir_uri ) );
+			$icon_files = array();
+			$all_icons  = array();
+			while ( $dirs ) {
+				$keys = array_keys( $dirs );
+				$dir  = array_shift( $keys );
+				$uri  = array_shift( $dirs );
+				$dh   = opendir( $dir );
+				if ( $dh ) {
+					while ( false !== $file = readdir( $dh ) ) {
+						$file = wp_basename( $file );
+						if ( str_starts_with( $file, '.' ) ) {
+							continue;
+						}
+
+						$ext = strtolower( substr( $file, -4 ) );
+						if ( ! in_array( $ext, array( '.svg', '.png', '.gif', '.jpg' ), true ) ) {
+							if ( is_dir( "$dir/$file" ) ) {
+								$dirs[ "$dir/$file" ] = "$uri/$file";
+							}
+							continue;
+						}
+						$all_icons[ "$dir/$file" ] = "$uri/$file";
+						if ( $ext === $preferred_ext ) {
+							$icon_files[ "$dir/$file" ] = "$uri/$file";
+						}
+					}
+					closedir( $dh );
+				}
+			}
+			// If directory only contained icons of a non-preferred format, return those.
+			if ( empty( $icon_files ) ) {
+				$icon_files = $all_icons;
+			}
+			wp_cache_add( 'icon_files', $icon_files, 'default', 600 );
+		}
+
+		$types = array();
+		// Icon wp_basename - extension = MIME wildcard.
+		foreach ( $icon_files as $file => $uri ) {
+			$types[ preg_replace( '/^([^.]*).*$/', '$1', wp_basename( $file ) ) ] =& $icon_files[ $file ];
+		}
+
+		if ( ! empty( $mime ) ) {
+			$post_mimes[] = substr( $mime, 0, strpos( $mime, '/' ) );
+			$post_mimes[] = substr( $mime, strpos( $mime, '/' ) + 1 );
+			$post_mimes[] = str_replace( '/', '_', $mime );
+		}
+
+		$matches            = wp_match_mime_types( array_keys( $types ), $post_mimes );
+		$matches['default'] = array( 'default' );
+
+		foreach ( $matches as $match => $wilds ) {
+			foreach ( $wilds as $wild ) {
+				$type_icon = $types[ $wild ] ?? null;
+				if ( ! is_string( $type_icon ) ) {
+					continue;
+				}
+
+				$icon = $type_icon;
+				if ( ! is_numeric( $mime ) ) {
+					wp_cache_add( "mime_type_icon_$mime", $icon );
+				}
+				break 2;
+			}
+		}
+	}
+
+	/**
+	 * Filters the mime type icon.
+	 *
+	 * @since 2.1.0
+	 *
+	 * @param string|false $icon    URL of the mime type icon, or false if no icon was found.
+	 * @param string|int   $mime    Mime type, or 0 if no post was found for the passed ID.
+	 * @param int          $post_id Attachment ID. Will equal 0 if the function passed
+	 *                              the mime type or no post was found for the passed ID.
+	 */
+	return apply_filters( 'wp_mime_type_icon', $icon, $mime, $post_id );
+}
+}
+
+if ( ! function_exists( 'wp_get_attachment_caption' ) ) {
+/**
+ * Retrieves the caption for an attachment.
+ *
+ * @since 4.6.0
+ *
+ * @param int $post_id Optional. Attachment ID. Default is the ID of the global `$post`.
+ * @return string|false Attachment caption on success, false on failure.
+ */
+function wp_get_attachment_caption( $post_id = 0 ) {
+	$post_id = (int) $post_id;
+	$post    = get_post( $post_id );
+
+	if ( ! $post ) {
+		return false;
+	}
+
+	if ( 'attachment' !== $post->post_type ) {
+		return false;
+	}
+
+	$caption = $post->post_excerpt;
+
+	/**
+	 * Filters the attachment caption.
+	 *
+	 * @since 4.6.0
+	 *
+	 * @param string $caption Caption for the given attachment.
+	 * @param int    $post_id Attachment ID.
+	 */
+	return apply_filters( 'wp_get_attachment_caption', $caption, $post->ID );
+}
+}
+
+if ( ! function_exists( 'wp_match_mime_types' ) ) {
+/**
+ * Checks a MIME-Type against a list.
+ *
+ * If the `$wildcard_mime_types` parameter is a string, it must be comma separated
+ * list. If the `$real_mime_types` is a string, it is also comma separated to
+ * create the list.
+ *
+ * @since 2.5.0
+ *
+ * @param string|string[] $wildcard_mime_types Mime types, e.g. `audio/mpeg`, `image` (same as `image/*`),
+ *                                             or `flash` (same as `*flash*`).
+ * @param string|string[] $real_mime_types     Real post mime type values.
+ * @return array<string[]> array(wildcard=>array(real types)).
+ */
+function wp_match_mime_types( $wildcard_mime_types, $real_mime_types ) {
+	$matches = array();
+	if ( is_string( $wildcard_mime_types ) ) {
+		$wildcard_mime_types = array_map( 'trim', explode( ',', $wildcard_mime_types ) );
+	}
+	if ( is_string( $real_mime_types ) ) {
+		$real_mime_types = array_map( 'trim', explode( ',', $real_mime_types ) );
+	}
+
+	$patternses = array();
+	$wild       = '[-._a-z0-9]*';
+
+	foreach ( (array) $wildcard_mime_types as $type ) {
+		$mimes = array_map( 'trim', explode( ',', $type ) );
+		foreach ( $mimes as $mime ) {
+			$regex = str_replace( '__wildcard__', $wild, preg_quote( str_replace( '*', '__wildcard__', $mime ) ) );
+
+			$patternses[][ $type ] = "^$regex$";
+
+			if ( ! str_contains( $mime, '/' ) ) {
+				$patternses[][ $type ] = "^$regex/";
+				$patternses[][ $type ] = $regex;
+			}
+		}
+	}
+	asort( $patternses );
+
+	foreach ( $patternses as $patterns ) {
+		foreach ( $patterns as $type => $pattern ) {
+			foreach ( (array) $real_mime_types as $real ) {
+				if ( preg_match( "#$pattern#", $real )
+					&& ( empty( $matches[ $type ] ) || ! in_array( $real, $matches[ $type ], true ) )
+				) {
+					$matches[ $type ][] = $real;
+				}
+			}
+		}
+	}
+
+	return $matches;
 }
 }

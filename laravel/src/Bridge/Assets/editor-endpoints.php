@@ -37,3 +37,22 @@ add_action( 'elementor/editor/after_enqueue_scripts', function () {
 
 // WordPress keeps this as a per-user preference; here the visual editor is always available.
 add_filter( 'user_can_richedit', '__return_true' );
+
+// The media window draws a new upload's details before its data arrives, and on closing that
+// panel writes the empty fields back (the URL too). Redraw it when the upload finishes.
+add_action( 'elementor/editor/after_enqueue_scripts', function () {
+	wp_add_inline_script( 'media-views', <<<'JS'
+( function ( Details ) {
+	var initialize = Details.prototype.initialize;
+
+	Details.prototype.initialize = function () {
+		initialize.apply( this, arguments );
+		this.listenTo( this.model, 'change:uploading', this.render );
+	};
+}( wp.media.view.Attachment.Details ) );
+JS
+	);
+} );
+
+// From WordPress's default filters: keep a lone "<" in text from being read as a tag.
+add_filter( 'pre_kses', 'wp_pre_kses_less_than' );

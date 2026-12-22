@@ -81,7 +81,8 @@ Elementor source (includes/, core/, modules/, assets/)
 5. **Editor.** Editor route, `elementor_ajax` and REST endpoints, preview, media library,
    `<x-elementor::builder :for="$page" />`.
    **Partly done:** `/elementor/edit/{id}` loads; changing settings, adding a widget, the text editor
-   and publishing were tried in headless Edge. Still to do: media library and uploads, the
+   and publishing were tried in headless Edge. The media library
+   uploads, lists, searches, edits and deletes images. Still to do: the
    `builder` tag, templates, global colours and fonts, revisions, a proper Exit link, MySQL.
    Removed because they only serve Elementor's hosted services: telemetry event tracker,
    cloud library and AI modules. WordPress's browser files are refreshed with

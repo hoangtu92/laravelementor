@@ -73,6 +73,24 @@ class WP_Query {
 			}
 		}
 
+		if ( ! empty( $vars['post_mime_type'] ) ) {
+			$mimes = is_array( $vars['post_mime_type'] ) ? $vars['post_mime_type'] : explode( ',', $vars['post_mime_type'] );
+
+			$builder->where( function ( $group ) use ( $mimes ) {
+				foreach ( $mimes as $mime ) {
+					// "image" and "image/*" mean every image type.
+					$mime = str_replace( '*', '%', trim( $mime ) );
+					$group->orWhere( 'post_mime_type', 'like', str_contains( $mime, '/' ) ? $mime : "{$mime}/%" );
+				}
+			} );
+		}
+
+		if ( ! empty( $vars['s'] ) ) {
+			$like = '%' . $vars['s'] . '%';
+
+			$builder->where( fn ( $group ) => $group->where( 'post_title', 'like', $like )->orWhere( 'post_excerpt', 'like', $like )->orWhere( 'post_content', 'like', $like ) );
+		}
+
 		$meta = (array) ( $vars['meta_query'] ?? [] );
 
 		if ( ! empty( $vars['meta_key'] ) ) {

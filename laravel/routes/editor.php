@@ -18,5 +18,6 @@ Route::prefix(config('elementor.route'))
         ], 'class_exists');
 
         Route::post('admin-ajax.php', [EditorController::class, 'ajax'])->withoutMiddleware($csrf);
+        Route::post('async-upload.php', [EditorController::class, 'upload'])->withoutMiddleware($csrf);
         Route::any('wp-json/{path?}', [EditorController::class, 'rest'])->where('path', '.*')->withoutMiddleware($csrf);
     });

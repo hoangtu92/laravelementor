@@ -35,6 +35,10 @@ class Access
             return Gate::allows('manage-elementor');
         }
 
+        if ($capability === 'upload_files') {
+            return self::$trusted > 0 || Gate::allows('edit-elementor');
+        }
+
         // Otherwise content capabilities only: no WordPress administration exists here.
         if (! preg_match('/^((edit|publish|read|delete)_|elementor_global_classes_)/', $capability)) {
             return false;

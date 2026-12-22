@@ -1952,3 +1952,74 @@ function sanitize_html_class( $classname, $fallback = '' ) {
 	return apply_filters( 'sanitize_html_class', $sanitized, $classname, $fallback );
 }
 }
+
+if ( ! function_exists( 'wp_pre_kses_less_than' ) ) {
+/**
+ * Converts lone less than signs.
+ *
+ * KSES already converts lone greater than signs.
+ *
+ * @since 2.3.0
+ *
+ * @global string $wp_kses_operating_mode Indicates if this filter should run.
+ *
+ * @param string $content Text to be converted.
+ * @return string Converted text.
+ */
+function wp_pre_kses_less_than( $content ) {
+	global $wp_kses_operating_mode;
+
+	if ( 'legacy' !== ( $wp_kses_operating_mode ?? 'legacy' ) ) {
+		return $content;
+	}
+
+	return preg_replace_callback( '%<[^>]*?((?=<)|>|$)%', 'wp_pre_kses_less_than_callback', $content );
+}
+}
+
+if ( ! function_exists( 'wp_pre_kses_less_than_callback' ) ) {
+/**
+ * Callback function used by preg_replace.
+ *
+ * @since 2.3.0
+ *
+ * @param string[] $matches Populated by matches to preg_replace.
+ * @return string The text returned after esc_html if needed.
+ */
+function wp_pre_kses_less_than_callback( $matches ) {
+	if ( ! str_contains( $matches[0], '>' ) ) {
+		return esc_html( $matches[0] );
+	}
+	return $matches[0];
+}
+}
+
+if ( ! function_exists( 'sanitize_textarea_field' ) ) {
+/**
+ * Sanitizes a multiline string from user input or from the database.
+ *
+ * The function is like sanitize_text_field(), but preserves
+ * new lines (\n) and other whitespace, which are legitimate
+ * input in textarea elements.
+ *
+ * @see sanitize_text_field()
+ *
+ * @since 4.7.0
+ *
+ * @param string $str String to sanitize.
+ * @return string Sanitized string.
+ */
+function sanitize_textarea_field( $str ) {
+	$filtered = _sanitize_text_fields( $str, true );
+
+	/**
+	 * Filters a sanitized textarea field string.
+	 *
+	 * @since 4.7.0
+	 *
+	 * @param string $filtered The sanitized string.
+	 * @param string $str      The string prior to being sanitized.
+	 */
+	return apply_filters( 'sanitize_textarea_field', $filtered, $str );
+}
+}
