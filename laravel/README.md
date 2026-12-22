@@ -49,6 +49,16 @@ PHP's `upload_max_filesize` and `post_max_size` also apply). Files go to the pub
 `elementor/uploads`. Smaller sizes are made with PHP's `gd` extension. SVG, video and in-editor
 cropping are not supported. Deleting an image does not remove it from pages that show it.
 
+## Generate a CRUD
+
+```
+php artisan elementor:make-crud Post
+php artisan migrate
+```
+
+A model, migration, controller, views and routes, with the page content designed in Elementor.
+See "Generate a CRUD with the page builder" in [INSTALL.md](INSTALL.md).
+
 ## Your own widgets
 
 ```

@@ -1,0 +1,21 @@
+<?php
+
+namespace {{ modelNamespace }};
+
+use Illuminate\Database\Eloquent\Model;
+use LaravElementor\Documents\HasElementor;
+
+class {{ class }} extends Model
+{
+    use HasElementor;
+
+    protected $fillable = ['title', 'slug', 'published'];
+
+    protected $casts = ['published' => 'boolean'];
+
+    /** Where the editor's "view page" links lead. */
+    public function elementorUrl(): ?string
+    {
+        return route('{{ routes }}.show', $this);
+    }
+}

@@ -99,6 +99,35 @@ On an admin screen (not the public page), a link to the editor:
 
 Your layout needs `<head>` and `</body>`: the stylesheets and scripts are added there automatically.
 
+## Generate a CRUD with the page builder
+
+```bash
+php artisan elementor:make-crud Post
+php artisan migrate
+```
+
+This needs the gates from step 4. Sign in and open `/admin/posts`: create a post, press
+**Design with Elementor**, publish, and see it at `/posts/{slug}`.
+
+It creates, for the name you give (`Post` here):
+
+| File | What it is |
+| --- | --- |
+| `app/Models/Post.php` | Model with `HasElementor`: `title`, `slug`, `published` |
+| `database/migrations/..._create_posts_table.php` | Its table |
+| `app/Http/Controllers/PostController.php` | List, create, edit, delete and the public page |
+| `resources/views/posts/` | `layout`, `index`, `create`, `edit`, `_form`, `show` |
+| `routes/web.php` (added at the end) | `/admin/posts` behind `can:edit-elementor`, and public `/posts/{slug}` |
+
+Unpublished records give visitors a 404; editors can still view them. Deleting a record deletes its
+page builder content. The page content is designed in Elementor, so the form has no body field.
+
+The files are yours to change. The views are plain HTML with no CSS framework: to use your own
+layout, change the `@extends` line, and keep `<head>` and `</body>` in it. The command stops without
+writing anything if a file already exists; `--force` overwrites them, including your changes. To add
+fields, edit the migration before you run it, the model's `$fillable`, the controller's `validated()`
+and `_form.blade.php`.
+
 ## Your own widgets
 
 ```bash

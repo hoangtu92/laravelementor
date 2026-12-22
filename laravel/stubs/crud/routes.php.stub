@@ -1,0 +1,9 @@
+
+// {{ marker }}
+Route::middleware('can:edit-elementor')->group(function () {
+    Route::resource('admin/{{ routes }}', \{{ controllerNamespace }}\{{ class }}Controller::class)
+        ->names('{{ routes }}')
+        ->parameters(['{{ routes }}' => '{{ variable }}'])
+        ->except('show');
+});
+Route::get('{{ routes }}/{{{ variable }}:slug}', [\{{ controllerNamespace }}\{{ class }}Controller::class, 'show'])->name('{{ routes }}.show');

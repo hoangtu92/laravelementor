@@ -1,0 +1,44 @@
+@extends('{{ views }}.layout')
+
+@section('title', '{{ plural }}')
+
+@section('admin')
+    <h1>{{ plural }}</h1>
+
+    @if (session('status'))
+        <p class="status">{{ session('status') }}</p>
+    @endif
+
+    <p><a href="{{ route('{{ routes }}.create') }}">New {{ labelLower }}</a></p>
+
+    <table>
+        <thead>
+            <tr><th>Title</th><th>Status</th><th></th></tr>
+        </thead>
+        <tbody>
+            @forelse ($records as $record)
+                <tr>
+                    <td><a href="{{ route('{{ routes }}.edit', $record) }}">{{ $record->title }}</a></td>
+                    <td>{{ $record->published ? 'Published' : 'Draft' }}</td>
+                    <td class="actions">
+                        <x-elementor::builder :for="$record">Design</x-elementor::builder>
+                        <a href="{{ route('{{ routes }}.show', $record) }}">View</a>
+                        <form class="inline" method="post" action="{{ route('{{ routes }}.destroy', $record) }}"
+                              onsubmit="return confirm('Delete this {{ labelLower }} and its content?')">
+                            @csrf
+                            @method('delete')
+                            <button type="submit">Delete</button>
+                        </form>
+                    </td>
+                </tr>
+            @empty
+                <tr><td colspan="3">Nothing here yet.</td></tr>
+            @endforelse
+        </tbody>
+    </table>
+
+    <p class="actions">
+        @if ($records->previousPageUrl()) <a href="{{ $records->previousPageUrl() }}">Previous</a> @endif
+        @if ($records->nextPageUrl()) <a href="{{ $records->nextPageUrl() }}">Next</a> @endif
+    </p>
+@endsection

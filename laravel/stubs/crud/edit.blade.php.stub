@@ -1,0 +1,26 @@
+@extends('{{ views }}.layout')
+
+@section('title', ${{ variable }}->title)
+
+@section('admin')
+    <h1>Edit {{ labelLower }}</h1>
+
+    @if (session('status'))
+        <p class="status">{{ session('status') }}</p>
+    @endif
+
+    <p class="actions">
+        <x-elementor::builder :for="${{ variable }}">Design with Elementor</x-elementor::builder>
+        <a href="{{ route('{{ routes }}.show', ${{ variable }}) }}">View</a>
+    </p>
+
+    <form method="post" action="{{ route('{{ routes }}.update', ${{ variable }}) }}">
+        @method('put')
+        @include('{{ views }}._form')
+
+        <p class="actions">
+            <button type="submit">Save</button>
+            <a href="{{ route('{{ routes }}.index') }}">Back to list</a>
+        </p>
+    </form>
+@endsection

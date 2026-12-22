@@ -1,0 +1,7 @@
+@extends('{{ views }}.layout')
+
+@section('title', ${{ variable }}->title)
+
+@section('content')
+    <x-elementor::render :for="${{ variable }}" />
+@endsection

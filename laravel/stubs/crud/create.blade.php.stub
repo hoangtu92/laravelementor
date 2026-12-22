@@ -1,0 +1,16 @@
+@extends('{{ views }}.layout')
+
+@section('title', 'New {{ labelLower }}')
+
+@section('admin')
+    <h1>New {{ labelLower }}</h1>
+
+    <form method="post" action="{{ route('{{ routes }}.store') }}">
+        @include('{{ views }}._form')
+
+        <p class="actions">
+            <button type="submit">Create</button>
+            <a href="{{ route('{{ routes }}.index') }}">Cancel</a>
+        </p>
+    </form>
+@endsection

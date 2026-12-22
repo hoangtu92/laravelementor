@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>@yield('title')</title>
+    @hasSection('admin')
+        <style>
+            body { font: 15px/1.5 system-ui, sans-serif; max-width: 60rem; margin: 2rem auto; padding: 0 1rem; color: #222; }
+            table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+            th, td { text-align: left; padding: .5rem; border-bottom: 1px solid #ddd; }
+            input[type=text] { width: 100%; box-sizing: border-box; padding: .45rem; }
+            form.inline { display: inline; }
+            .actions { display: flex; gap: .75rem; align-items: center; }
+            .status { background: #e6f4ea; padding: .5rem .75rem; }
+            .error { color: #b00020; }
+        </style>
+    @endif
+</head>
+<body>
+    @yield('admin')
+    @yield('content')
+</body>
+</html>
