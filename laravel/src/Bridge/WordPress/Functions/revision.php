@@ -1,17 +1,55 @@
 <?php
 
-// Written for Laravel. No revisions yet.
+// Written for Laravel. Autosaves only: there is no revision history yet.
+// As in WordPress, an autosave is a `revision` post, one per post and user, holding unpublished changes.
 
 function wp_is_post_revision( $post ) {
-	return false;
+	$post = get_post( $post );
+
+	return $post && 'revision' === $post->post_type ? (int) $post->post_parent : false;
 }
 
 function wp_is_post_autosave( $post ) {
-	return false;
+	$post   = get_post( $post );
+	$parent = $post ? wp_is_post_revision( $post ) : false;
+
+	return $parent && str_starts_with( $post->post_name, "{$parent}-autosave" ) ? $parent : false;
 }
 
 function wp_get_post_autosave( $post_id, $user_id = 0 ) {
-	return false;
+	$args = [
+		'post_type'   => 'revision',
+		'post_status' => 'inherit',
+		'post_parent' => (int) $post_id,
+		'name'        => "{$post_id}-autosave-v1",
+		'numberposts' => 1,
+	];
+
+	if ( $user_id ) {
+		$args['author'] = (int) $user_id;
+	}
+
+	return get_posts( $args )[0] ?? false;
+}
+
+function wp_create_post_autosave( $post_data ) {
+	$post_data = (array) $post_data;
+	$parent    = (int) ( $post_data['post_ID'] ?? $post_data['ID'] ?? 0 );
+	$existing  = wp_get_post_autosave( $parent, get_current_user_id() );
+
+	$autosave = [
+		'ID'           => $existing ? $existing->ID : 0,
+		'post_type'    => 'revision',
+		'post_status'  => 'inherit',
+		'post_parent'  => $parent,
+		'post_name'    => "{$parent}-autosave-v1",
+		'post_author'  => get_current_user_id(),
+		'post_title'   => $post_data['post_title'] ?? '',
+		'post_excerpt' => $post_data['post_excerpt'] ?? '',
+		'post_content' => $post_data['post_content'] ?? '',
+	];
+
+	return wp_insert_post( $autosave );
 }
 
 function wp_get_post_revisions( $post = 0, $args = null ) {
@@ -93,4 +131,27 @@ function wp_revisions_to_keep( $post ) {
 
 	return (int) $num;
 }
+}
+
+function wp_get_post_parent_id( $post = null ) {
+	$post = get_post( $post );
+
+	return $post ? (int) $post->post_parent : false;
+}
+
+function wp_get_post_revision( &$post, $output = 'OBJECT', $filter = 'raw' ) {
+	$revision = get_post( $post, $output, $filter );
+
+	return $revision && wp_is_post_revision( $post ) ? $revision : null;
+}
+
+function wp_delete_post_revision( $revision ) {
+	$revision = get_post( $revision );
+
+	return $revision && 'revision' === $revision->post_type ? wp_delete_post( $revision->ID, true ) : false;
+}
+
+// No history is kept.
+function wp_save_post_revision( $post_id ) {
+	return null;
 }

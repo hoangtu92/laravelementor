@@ -134,7 +134,14 @@ class Import_Images {
 
 			// Make sure the request returns a valid result.
 			if ( is_wp_error( $request ) || ( ! empty( $request['response']['code'] ) && 200 !== (int) $request['response']['code'] ) ) {
-				return false;
+				// Laravel package: downloads are blocked, so keep the address rather than lose the image.
+				// The ID stays only if it is the same file in this media library.
+				$id = (int) ( $attachment['id'] ?? 0 );
+
+				return [
+					'id' => $id && wp_get_attachment_url( $id ) === $attachment['url'] ? $id : '',
+					'url' => $attachment['url'],
+				];
 			}
 
 			$file_content = wp_remote_retrieve_body( $request );

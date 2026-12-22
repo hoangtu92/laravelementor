@@ -16,10 +16,6 @@ export default class Component extends ComponentModalBase {
 
 		// Remove whole component cache data.
 		$e.data.deleteCache( this, 'library' );
-
-		elementor.channels.templates.on( 'quota:update', ( { force } = {} ) => {
-			$e.components.get( 'cloud-library' ).utils.setQuotaConfig( force );
-		} );
 	}
 
 	getNamespace() {
@@ -28,21 +24,7 @@ export default class Component extends ComponentModalBase {
 
 	defaultTabs() {
 		return {
-			'templates/blocks': {
-				title: __( 'Blocks', 'elementor' ),
-				getFilter: () => ( {
-					source: 'remote',
-					type: 'block',
-					subtype: elementor.config.document.remoteLibrary.category,
-				} ),
-			},
-			'templates/pages': {
-				title: __( 'Pages', 'elementor' ),
-				filter: {
-					source: 'remote',
-					type: 'page',
-				},
-			},
+			// Laravel package: no Blocks or Pages tabs, which only list Elementor's hosted library.
 			'templates/my-templates': {
 				title: __( 'Templates', 'elementor' ),
 				getFilter: () => ( {

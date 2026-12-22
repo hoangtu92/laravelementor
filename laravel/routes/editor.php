@@ -19,6 +19,8 @@ Route::prefix(config('elementor.route'))
             'Illuminate\\Foundation\\Http\\Middleware\\VerifyCsrfToken',
         ], 'class_exists');
 
+        // Template export is a plain download link; Elementor checks the token in it.
+        Route::get('admin-ajax.php', [EditorController::class, 'download']);
         Route::post('admin-ajax.php', [EditorController::class, 'ajax'])->withoutMiddleware($csrf);
         Route::post('async-upload.php', [EditorController::class, 'upload'])->withoutMiddleware($csrf);
         Route::any('wp-json/{path?}', [EditorController::class, 'rest'])->where('path', '.*')->withoutMiddleware($csrf);

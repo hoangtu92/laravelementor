@@ -124,17 +124,6 @@ if ( ! defined( 'ABSPATH' ) ) {
 							<i class="eicon-header" aria-hidden="true"></i>
 							<?php echo esc_html__( 'Site templates', 'elementor' ); ?>
 						</div>
-						<div class="source-option<# if ( activeSource === 'cloud' ) { #> selected<# } #>" data-source="cloud" role="radio" aria-checked="<# if ( activeSource === 'cloud' ) { #>true<# } else { #>false<# } #>" tabindex="<# if ( activeSource === 'cloud' ) { #>0<# } else { #>-1<# } #>">
-							<i class="eicon-library-cloud-empty" aria-hidden="true"></i>
-							<?php echo esc_html__( 'Cloud templates', 'elementor' ); ?>
-							<#
-								const tabIcon = elementor.templates.hasCloudLibraryQuota()
-									? '<span class="new-badge"><?php echo esc_html__( 'New', 'elementor' ); ?></span>'
-									: '<span class="new-badge"><i class="eicon-upgrade-crown" style="margin-inline-end: 0;"></i> <?php echo esc_html__( 'Pro', 'elementor' ); ?></span>';
-
-								print( tabIcon );
-							#>
-						</div>
 					</div>
 				</div>
 			</div>
@@ -337,16 +326,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 		<ul class="elementor-template-library-template-more" role="menu" aria-label="<?php echo esc_attr__( 'More actions for template', 'elementor' ); ?> {{ title }}">
 				<# if ( ( typeof subType === 'undefined' || 'FOLDER' !== subType ) && elementor.templates.hasCloudLibraryQuota() && ! elementor.templates.cloudLibraryIsDeactivated() ) { #>
 					<li role="menuitem">
-						<button type="button" class="elementor-template-library-template-move">
-							<i class="eicon-library-move" aria-hidden="true"></i>
-							<span class="elementor-template-library-template-control-title"><?php echo esc_html__( 'Move to', 'elementor' ); ?></span>
-						</button>
 					</li>
 					<li role="menuitem">
-						<button type="button" class="elementor-template-library-template-copy">
-							<i class="eicon-library-copy" aria-hidden="true"></i>
-							<span class="elementor-template-library-template-control-title"><?php echo esc_html__( 'Copy to', 'elementor' ); ?></span>
-						</button>
 					</li>
 				<# } #>
 			<li role="menuitem">
@@ -439,16 +420,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 				<ul class="elementor-template-library-template-more" role="menu" aria-label="<?php echo esc_attr__( 'More actions for template', 'elementor' ); ?> {{ title }}" style="display: none;">
 					<# if ( elementor.templates.hasCloudLibraryQuota() && ! elementor.templates.cloudLibraryIsDeactivated() ) { #>
 					<li role="menuitem">
-						<button type="button" class="elementor-template-library-template-move">
-							<i class="eicon-library-move" aria-hidden="true"></i>
-							<span class="elementor-template-library-template-control-title"><?php echo esc_html__( 'Move to', 'elementor' ); ?></span>
-						</button>
 					</li>
 					<li role="menuitem">
-						<button type="button" class="elementor-template-library-template-copy">
-							<i class="eicon-library-copy" aria-hidden="true"></i>
-							<span class="elementor-template-library-template-control-title"><?php echo esc_html__( 'Copy to', 'elementor' ); ?></span>
-						</button>
 					</li>
 					<# } #>
 					<li role="menuitem">

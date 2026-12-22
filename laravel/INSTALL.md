@@ -111,6 +111,12 @@ Then, in a service provider's `boot()`:
 \LaravElementor\Elementor::widgets([\App\Elementor\Widgets\LatestPosts::class]);
 ```
 
+## Templates
+
+In the editor, the folder icon opens the library. Save the page or a container as a template, then
+insert it on any page, or export and import it as a `.json` file. Templates are shared by everyone
+who may edit.
+
 ## Settings
 
 `php artisan vendor:publish --tag=elementor-config` creates `config/elementor.php`: the database
@@ -131,7 +137,9 @@ php artisan vendor:publish --tag=elementor-assets --force
 
 - One request per PHP process: Laravel Octane is not supported.
 - Images only (JPEG, PNG, GIF, WebP, AVIF). No SVG or video uploads.
-- No revisions or templates yet. The editor is in English.
+- No revisions yet. The editor is in English.
+- Templates are your own saved ones. Elementor's hosted block and page library is not included, and
+  importing a template keeps image addresses rather than copying the images.
 - Saved content is printed as HTML, so only give edit access to people you trust.
 
 ## License

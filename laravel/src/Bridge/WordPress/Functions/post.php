@@ -207,6 +207,11 @@ function wp_delete_post( $post_id = 0, $force_delete = false ) {
 	do_action( 'before_delete_post', $post->ID, $post );
 
 	if ( $post->ID < LARAVELEMENTOR_VIRTUAL_ID ) {
+		// Autosaves go with their post.
+		foreach ( laravelementor_table( 'el_posts' )->where( 'post_type', 'revision' )->where( 'post_parent', $post->ID )->pluck( 'ID' ) as $revision ) {
+			wp_delete_post( (int) $revision, true );
+		}
+
 		laravelementor_table( 'el_postmeta' )->where( 'post_id', $post->ID )->delete();
 		laravelementor_table( 'el_posts' )->where( 'ID', $post->ID )->delete();
 	}
@@ -1529,4 +1534,63 @@ function wp_match_mime_types( $wildcard_mime_types, $real_mime_types ) {
 
 	return $matches;
 }
+}
+
+if ( ! function_exists( 'is_post_status_viewable' ) ) {
+/**
+ * Determines whether a post status is considered "viewable".
+ *
+ * For built-in post statuses such as publish and private, the 'public' value will be evaluated.
+ * For all others, the 'publicly_queryable' value will be used.
+ *
+ * @since 5.7.0
+ * @since 5.9.0 Added `is_post_status_viewable` hook to filter the result.
+ *
+ * @param string|stdClass $post_status Post status name or object.
+ * @return bool Whether the post status should be considered viewable.
+ */
+function is_post_status_viewable( $post_status ) {
+	if ( is_scalar( $post_status ) ) {
+		if ( ! is_string( $post_status ) ) {
+			return false;
+		}
+
+		$post_status = get_post_status_object( $post_status );
+
+		if ( ! $post_status ) {
+			return false;
+		}
+	}
+
+	if (
+		! is_object( $post_status ) ||
+		$post_status->internal ||
+		$post_status->protected
+	) {
+		return false;
+	}
+
+	$is_viewable = $post_status->publicly_queryable || ( $post_status->_builtin && $post_status->public );
+
+	/**
+	 * Filters whether a post status is considered "viewable".
+	 *
+	 * The returned filtered value must be a boolean type to ensure
+	 * `is_post_status_viewable()` only returns a boolean. This strictness
+	 * is by design to maintain backwards-compatibility and guard against
+	 * potential type errors in PHP 8.1+. Non-boolean values (even falsey
+	 * and truthy values) will result in the function returning false.
+	 *
+	 * @since 5.9.0
+	 *
+	 * @param bool     $is_viewable Whether the post status is "viewable" (strict type).
+	 * @param stdClass $post_status Post status object.
+	 */
+	return true === apply_filters( 'is_post_status_viewable', $is_viewable, $post_status );
+}
+}
+
+// Builder documents and templates have no featured image.
+function get_the_post_thumbnail_url( $post = null, $size = 'post-thumbnail' ) {
+	return false;
 }

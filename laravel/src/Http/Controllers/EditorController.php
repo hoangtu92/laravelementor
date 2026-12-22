@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Gate;
 use LaravElementor\Bootstrap\Loader;
 use LaravElementor\Documents\DocumentStore;
 use LaravElementor\Documents\HasElementor;
+use LaravElementor\Documents\Renderer;
 use LaravElementor\Media\Library;
 use LaravElementor\Support\Halt;
 use LaravElementor\Support\Warnings;
@@ -52,9 +53,24 @@ class EditorController
         });
     }
 
-    /** The page inside the editor's iframe. */
-    public function preview(Request $request): Response
+    /** The page inside the editor's iframe, or a saved template shown from the library. */
+    public function preview(Request $request, Renderer $renderer): Response
     {
+        // The editor names its document in `elementor-preview` and fills the empty page itself.
+        if (! $request->has('elementor-preview')) {
+            return $this->wordpress(function () use ($request, $renderer) {
+                $id = (int) $request->query('p');
+                abort_unless(get_post($id) !== null, 404);
+
+                $body = $renderer->post($id);
+                $assets = $renderer->assets();
+
+                return response('<!doctype html><html><head><meta charset="utf-8">'
+                    .'<meta name="viewport" content="width=device-width, initial-scale=1">'
+                    .$assets['head'].'</head><body>'.$body.$assets['footer'].'</body></html>');
+            }, admin: false);
+        }
+
         return $this->wordpress(function () use ($request) {
             $id = (int) $request->query('p');
             $post = get_post($id);
@@ -107,6 +123,15 @@ class EditorController
             // WordPress answers 0 for an unknown action.
             return response(ob_get_clean() ?: '0')->header('Content-Type', 'application/json');
         });
+    }
+
+    /** Template export. The only thing admin-ajax answers to a GET, as GETs can be linked to. */
+    public function download(Request $request): Response
+    {
+        abort_unless($request->query('action') === 'elementor_library_direct_actions'
+            && $request->query('library_action') === 'export_template', 404);
+
+        return $this->ajax($request);
     }
 
     /** The media window's uploader. */

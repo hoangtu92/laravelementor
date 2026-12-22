@@ -31,6 +31,9 @@ function get_option( $option, $default_value = false ) {
 	[ $found, $value ] = laravelementor_read_option( $option );
 
 	if ( ! $found ) {
+		// What a new WordPress site has, for the options where "nothing" would print blank.
+		$default_value = func_num_args() > 1 ? $default_value : ( [ 'date_format' => 'F j, Y', 'time_format' => 'g:i a' ][ $option ] ?? false );
+
 		return apply_filters( "default_option_{$option}", $default_value, $option, func_num_args() > 1 );
 	}
 

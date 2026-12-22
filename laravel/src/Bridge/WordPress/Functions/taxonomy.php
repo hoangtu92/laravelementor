@@ -41,3 +41,21 @@ function get_terms( $args = [], $deprecated = '' ) {
 function term_exists( $term, $taxonomy = '', $parent_term = null ) {
 	return null;
 }
+
+// Template types are also kept in post meta, which is what the library reads, so assigning terms
+// does nothing.
+function wp_set_object_terms( $object_id, $terms, $taxonomy, $append = false ) {
+	return [];
+}
+
+function wp_get_object_terms( $object_ids, $taxonomies, $args = [] ) {
+	return [];
+}
+
+function wp_get_post_terms( $post_id = 0, $taxonomy = 'post_tag', $args = [] ) {
+	return [];
+}
+
+function get_the_terms( $post, $taxonomy ) {
+	return false;
+}

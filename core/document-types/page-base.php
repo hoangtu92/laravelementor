@@ -325,7 +325,7 @@ abstract class PageBase extends Document {
 
 		$config['category'] = '';
 		$config['type'] = 'block';
-		$config['default_route'] = 'templates/blocks';
+		$config['default_route'] = 'templates/my-templates';
 
 		return $config;
 	}

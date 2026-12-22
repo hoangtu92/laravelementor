@@ -182,3 +182,10 @@ function get_blogs_of_user( $user_id, $all = false ) {
 	return apply_filters( 'get_blogs_of_user', $sites, $user_id, $all );
 }
 }
+
+// Enough of a WordPress user to name an author: only lookup by ID.
+function get_user_by( $field, $value ) {
+	$user = 'id' === strtolower( $field ) && $value ? auth()->getProvider()?->retrieveById( (int) $value ) : null;
+
+	return $user ? (object) [ 'ID' => (int) $value, 'display_name' => (string) ( $user->name ?? '' ) ] : false;
+}

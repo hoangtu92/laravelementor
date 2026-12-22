@@ -28,6 +28,12 @@ unnecessary.
 | `core/base/document.php` | `get_editor_panel_categories()` lists the app's widgets first |
 | `core/common/app.php` | telemetry "event tracker" component removed |
 | `core/common/modules/ajax/module.php` | `send_success()` uses `wp_send_json()`, leaving Laravel's buffers alone |
+| `includes/template-library/manager.php` | cloud source removed; saved templates list without the hosted library |
+| `includes/template-library/classes/class-import-images.php` | keeps an image's address when it cannot be downloaded |
+| `includes/editor-templates/templates.php` | no cloud source switch, no "Move to" or "Copy to" |
+| `assets/dev/js/editor/components/template-library/component.js` | no Blocks or Pages tabs, no cloud quota check |
+| `assets/dev/js/editor/components/template-library/manager.js` | no saving to the cloud |
+| `core/base/document.php`, `core/document-types/page-base.php`, `modules/library/documents/page.php` | the library opens on saved templates |
 | `core/modules-manager.php` | `ai` and `cloud-library` modules removed |
 | `core/utils/str.php` | IDN encoding uses `intl`, not WordPress's Requests library |
 | `composer.json` | replaced by the package's own. Keep ours, add any new runtime dependency |

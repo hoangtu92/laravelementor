@@ -226,8 +226,16 @@ class Manager {
 
 		$library_data = Api::get_library_data( $force_update );
 
+		// Laravel package: Elementor's hosted library is not contacted, and saved templates must
+		// still be listed without its answer.
 		if ( empty( $library_data ) ) {
-			return $library_data;
+			$library_data = [
+				'types_data' => [
+					'block' => [ 'categories' => [] ],
+					'popup' => [ 'categories' => [] ],
+					'lp' => [ 'categories' => [] ],
+				],
+			];
 		}
 
 		// Ensure all document are registered.
@@ -927,7 +935,6 @@ class Manager {
 		$sources = [
 			'local',
 			'remote',
-			'cloud',
 		];
 
 		foreach ( $sources as $source_filename ) {
