@@ -1,29 +1,20 @@
 {
-    "name": "elementor/elementor",
-    "description": "WordPress website builder, with no limits of design. A website builder that delivers high-end page designs and advanced capabilities, never before seen on WordPress.",
-    "type": "project",
-    "license": "GNU General Public License v3.0",
+    "name": "laravelementor/laravelementor",
+    "description": "Elementor editor and frontend renderer for Laravel",
+    "type": "library",
+    "license": "GPL-3.0-or-later",
     "minimum-stability": "stable",
     "require": {
-        "php": ">=7.4",
-        "automattic/jetpack-autoloader": "^6",
-        "elementor/elementor-mcp-composer": "^1.0.22",
-        "elementor/wp-one-package": "1.0.76"
+        "php": "^8.2",
+        "illuminate/support": "^11.0|^12.0"
     },
-    "repositories": [
-        {
-            "type": "composer",
-            "url": "https://composer.elementor.com",
-            "only": [
-                "elementor/elementor-mcp-composer",
-                "elementor/wp-one-package"
-            ]
-        }
-    ],
     "autoload": {
         "classmap": [
             "vendor_prefixed/"
-        ]
+        ],
+        "psr-4": {
+            "LaravElementor\\": "laravel/src/"
+        }
     },
     "require-dev": {
         "squizlabs/php_codesniffer": "^3.10.2",
@@ -68,7 +59,7 @@
             "automattic/jetpack-autoloader": true
         },
         "platform": {
-            "php": "7.4"
+            "php": "8.2"
         },
         "policy": {
             "advisories": {
@@ -105,5 +96,12 @@
         {
             "name": "Elementor team"
         }
-    ]
+    ],
+    "extra": {
+        "laravel": {
+            "providers": [
+                "LaravElementor\\ElementorServiceProvider"
+            ]
+        }
+    }
 }
